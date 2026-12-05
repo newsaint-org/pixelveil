@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PixelVeil</title>
+<title>PixelVeil 0.7</title>
 <style>
   :root { --bg:#0f1115; --panel:#181b22; --line:#2a2f3a; --text:#e8eaf0; --muted:#8b93a7; --accent:#7c9cff; --bad:#ff7b7b; --ok:#7be0a3; }
   @media (prefers-color-scheme: light) {
@@ -55,19 +55,39 @@
   .linklike { background:none; border:0; color:var(--accent); font:inherit; font-size:13px; font-weight:600; cursor:pointer; padding:4px 0; }
   input[type=range] { width:100%; accent-color:var(--accent); }
   #genPreview { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:15px; letter-spacing:.02em; word-break:break-all; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+
+  .toolbar { display:flex; align-items:center; gap:12px; margin-bottom:16px; position:relative; }
+  .menu-btn { width:42px; height:42px; border-radius:10px; border:1px solid var(--line); background:transparent; color:var(--text); font-size:22px; line-height:1; cursor:pointer; flex:none; }
+  .menu-btn:hover, .menu-btn[aria-expanded="true"] { border-color:var(--accent); }
+  .current-tool { font-weight:600; font-size:17px; }
+  .tool-menu { position:absolute; top:50px; left:0; z-index:20; min-width:240px; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:6px; box-shadow:0 12px 30px #0006; display:flex; flex-direction:column; gap:2px; }
+  .tool-menu.hidden { display:none; }
+  .tool-menu button { width:100%; text-align:left; padding:10px 12px; border:0; border-radius:8px; background:transparent; color:var(--text); font:inherit; cursor:pointer; }
+  .tool-menu button:hover, .tool-menu button:focus-visible { background:var(--bg); outline:none; }
+  .tool-menu button.on { background:var(--accent); color:#fff; font-weight:600; }
+  .tool-menu hr { border:0; border-top:1px solid var(--line); margin:4px 6px; }
 </style>
 </head>
 <body>
 <main>
   <h1>PixelVeil</h1>
-  <p class="sub">Hide an image behind a password, in plain sight: encrypt it into pure noise, or scramble its pixels. Forgot the password? Try to recover it. Just curious what colors are in an image? Sort it. Everything runs locally in your browser, including the encoders, so it works offline.</p>
+  <p class="sub">Hide an image behind a password, in plain sight: encrypt it into pure noise, or scramble its pixels. Forgot the password? Try to recover it. Strip identifying metadata from photos, hide a text message inside an image, or hide an encrypted message inside ordinary-looking text. Just curious what colors are in an image? Sort it. Everything runs locally in your browser, including the encoders, so it works offline.</p>
 
   <div class="card">
-    <div class="tabs">
-      <button id="tabHide" class="on">Hide</button>
-      <button id="tabReveal">Reveal</button>
-      <button id="tabRecover">Recover</button>
-      <button id="tabSort">Sort (fun)</button>
+    <div class="toolbar" id="toolbar">
+      <button type="button" id="menuBtn" class="menu-btn" aria-label="Open tools menu" aria-haspopup="true" aria-expanded="false" aria-controls="toolMenu">&#9776;</button>
+      <span id="currentTool" class="current-tool">Hide</span>
+      <nav id="toolMenu" class="tool-menu hidden" role="menu" aria-label="Tools">
+        <button type="button" role="menuitem" id="tabHide" class="on">Hide</button>
+        <button type="button" role="menuitem" id="tabReveal">Reveal</button>
+        <button type="button" role="menuitem" id="tabRecover">Recover</button>
+        <hr>
+        <button type="button" role="menuitem" id="tabScrub">Scrub Metadata</button>
+        <button type="button" role="menuitem" id="tabStego">Hide Text in Image</button>
+        <button type="button" role="menuitem" id="tabText">Hide Text in Text</button>
+        <hr>
+        <button type="button" role="menuitem" id="tabSort">Sort Colors</button>
+      </nav>
     </div>
 
     <div id="methodWrap">
@@ -159,6 +179,62 @@
         <span class="note">Sort each row separately, instead of the whole image at once</span>
       </label>
       <p class="note" style="margin-top:8px">Just for fun: rearranges every pixel by color so you can see what's in an image's palette. It does not hide or extract anything, and it can't be undone.</p>
+    </div>
+
+    <div id="scrubSection" class="hidden">
+      <p class="note" style="margin-top:0"><strong>Metadata scrubber:</strong> decodes the visible pixels and writes a brand-new image. EXIF, GPS location, camera/lens details, timestamps, comments, embedded thumbnails and other container metadata are not copied. Any EXIF rotation is baked into the pixels so the photo still displays the right way up.</p>
+      <label class="check-row"><input type="checkbox" id="scrubAlpha" checked><span class="note">Keep transparency (when the image has any)</span></label>
+    </div>
+
+    <div id="stegoSection" class="hidden">
+      <label for="stegoAction" style="margin-top:0">Action</label>
+      <select id="stegoAction">
+        <option value="embed" selected>Embed hidden text</option>
+        <option value="extract">Extract hidden text</option>
+      </select>
+      <div id="stegoEmbedWrap">
+        <label for="stegoText">Hidden text</label>
+        <textarea id="stegoText" rows="6" placeholder="Type the message to hide inside the image's pixels"></textarea>
+        <div id="stegoCapacity" class="note" style="margin-top:6px"></div>
+        <p class="note">Stores the message in the lowest bit of each colour channel and saves as PNG. The change is invisible to the eye, but resizing, editing or recompression destroys the message. This is concealment, not encryption &mdash; use <em>Hide Text in Text</em> or <em>Hide</em> if it must stay secret.</p>
+      </div>
+      <div id="stegoExtractWrap" class="hidden">
+        <p class="note">Choose a PNG previously created with <em>Embed hidden text</em>.</p>
+        <label for="stegoOutput">Extracted text</label>
+        <textarea id="stegoOutput" rows="6" readonly></textarea>
+      </div>
+    </div>
+
+    <div id="textSection" class="hidden">
+      <label for="textAction" style="margin-top:0">Action</label>
+      <select id="textAction">
+        <option value="hide" selected>Hide a message</option>
+        <option value="reveal">Reveal a message</option>
+      </select>
+      <div id="textHideWrap">
+        <label for="textSecret">Secret message</label>
+        <textarea id="textSecret" rows="5" placeholder="The message only someone with the password should read"></textarea>
+        <label for="textDecoy">Decoy text (what everyone sees)</label>
+        <textarea id="textDecoy" rows="6" placeholder="An ordinary paragraph, e.g. a note about lunch plans or a product review. The longer it is, the more naturally the hidden data is spread out."></textarea>
+      </div>
+      <div id="textRevealWrap" class="hidden">
+        <label for="textCarrier">Paste text that contains a hidden message</label>
+        <textarea id="textCarrier" rows="6"></textarea>
+      </div>
+      <label for="textPw">Password</label>
+      <input id="textPw" type="password" autocomplete="off">
+      <div id="textPw2Wrap">
+        <label for="textPw2">Confirm password</label>
+        <input id="textPw2" type="password" autocomplete="off">
+      </div>
+      <button type="button" id="textRun" class="go">Hide message</button>
+      <div id="textStatus" class="note" style="margin-top:12px"></div>
+      <div id="textOutWrap" class="hidden">
+        <label for="textOut" id="textOutLabel">Result</label>
+        <textarea id="textOut" rows="7" readonly></textarea>
+        <button type="button" id="textCopy" class="linklike" style="margin-top:6px">Copy to clipboard</button>
+      </div>
+      <p class="note">The message is encrypted with AES-256-GCM using an Argon2id key derived from your password, then written as invisible zero-width Unicode characters between the decoy's words. The visible text is unchanged. Some apps, email clients and &ldquo;paste as plain text&rdquo; filters strip zero-width characters, which destroys the message &mdash; test your channel first. Anyone inspecting the raw characters can tell something is hidden, but cannot read it without the password.</p>
     </div>
 
     <div id="fmtWrap">
@@ -572,6 +648,8 @@ const TINY_JXL = '/woAELASCAgQADwASxiLFcJJ5tkB9iaLWPgD';   // 1x1 JPEG XL, used 
 const MIME  = { png:'image/png', webp:'image/webp', jxl:'image/jxl' };
 const LABEL = { png:'PNG', webp:'WebP', jxl:'JPEG XL' };
 const NAME_MIME = { png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', webp:'image/webp', gif:'image/gif', avif:'image/avif', jxl:'image/jxl', bmp:'image/bmp' };
+const TOOL_NAMES = { hide:'Hide', reveal:'Reveal', recover:'Recover', sort:'Sort Colors', scrub:'Scrub Metadata', stego:'Hide Text in Image', text:'Hide Text in Text' };
+let stegoDims = null, stegoDimsFile = null;
 let mode = 'hide', imageFile = null, nativeJxl = false, urls = [], recoverStopFlag = false, recovering = false;
 
 // Does this browser decode JPEG XL natively? (Needed to read .jxl files exactly.)
@@ -591,28 +669,37 @@ const METHOD_NOTE = {
 };
 
 function updateUi() {
-  const method = $('method').value, hide = mode === 'hide', reveal = mode === 'reveal', recover = mode === 'recover', sort = mode === 'sort';
+  const method = $('method').value, hide = mode === 'hide', reveal = mode === 'reveal', recover = mode === 'recover', sort = mode === 'sort', scrub = mode === 'scrub', stego = mode === 'stego', text = mode === 'text';
   const enc = method === 'encrypt';
-  [['tabHide','hide'],['tabReveal','reveal'],['tabRecover','recover'],['tabSort','sort']].forEach(([id, m]) => $(id).classList.toggle('on', mode === m));
+  [['tabHide','hide'],['tabReveal','reveal'],['tabRecover','recover'],['tabSort','sort'],['tabScrub','scrub'],['tabStego','stego'],['tabText','text']].forEach(([id, m]) => $(id).classList.toggle('on', mode === m));
 
-  $('methodWrap').classList.toggle('hidden', sort);
+  $('methodWrap').classList.toggle('hidden', sort || scrub || stego || text);
+  $('currentTool').textContent = TOOL_NAMES[mode];
+  $('drop').classList.toggle('hidden', text);
+  $('fileName').classList.toggle('hidden', text);
+  if (text) $('detectInfo').classList.add('hidden');
   $('tryBothWrap').classList.toggle('hidden', !recover);
   $('pwSection').classList.toggle('hidden', !(hide || reveal));
   $('recoverSection').classList.toggle('hidden', !recover);
   $('sortSection').classList.toggle('hidden', !sort);
+  $('scrubSection').classList.toggle('hidden', !scrub);
+  $('stegoSection').classList.toggle('hidden', !stego);
+  $('textSection').classList.toggle('hidden', !text);
   $('confirmWrap').classList.toggle('hidden', !hide);
   $('genWrap').classList.toggle('hidden', !hide);
   if (!hide) { $('genPanel').classList.add('hidden'); $('genToggle').textContent = 'Generate a random password instead \u25BE'; }
   // output format: needed whenever the result is an image we encode ourselves
-  const needsFmt = hide || (reveal && !enc) || sort || (recover && (method === 'scramble' || $('tryBoth').checked));
+  const needsFmt = hide || (reveal && !enc) || sort || scrub || (recover && (method === 'scramble' || $('tryBoth').checked));
   $('fmtWrap').classList.toggle('hidden', !needsFmt);
-  $('methodNote').textContent = sort ? '' : METHOD_NOTE[method];
+  $('methodNote').textContent = (sort || scrub || stego || text) ? '' : METHOD_NOTE[method];
 
-  $('run').classList.toggle('hidden', recover);
-  $('status').classList.toggle('hidden', recover);
+  $('run').classList.toggle('hidden', recover || text);
+  $('status').classList.toggle('hidden', recover || text);
   if (hide) $('run').textContent = enc ? 'Encrypt' : 'Scramble';
   else if (reveal) $('run').textContent = enc ? 'Decrypt' : 'Unscramble';
   else if (sort) $('run').textContent = 'Sort pixels';
+  else if (scrub) $('run').textContent = 'Scrub Metadata';
+  else if (stego) $('run').textContent = $('stegoAction').value === 'embed' ? 'Embed text' : 'Extract text';
 
   $('dropText').textContent = (hide && enc) ? 'Drop an image (or any file) here, or click to choose one'
                                             : 'Drop an image here, or click to choose one';
@@ -627,6 +714,38 @@ $('tabHide').onclick = () => { mode = 'hide'; updateUi(); };
 $('tabReveal').onclick = () => { mode = 'reveal'; updateUi(); };
 $('tabRecover').onclick = () => { mode = 'recover'; updateUi(); };
 $('tabSort').onclick = () => { mode = 'sort'; updateUi(); };
+$('tabScrub').onclick = () => { mode = 'scrub'; updateUi(); };
+$('tabStego').onclick = () => { mode = 'stego'; updateUi(); };
+$('tabText').onclick = () => { mode = 'text'; updateUi(); };
+
+// ---- Hamburger menu ----
+function openMenu() {
+  $('toolMenu').classList.remove('hidden'); $('menuBtn').setAttribute('aria-expanded', 'true');
+  const cur = $('toolMenu').querySelector('button.on') || $('toolMenu').querySelector('button');
+  if (cur) cur.focus();
+}
+function closeMenu() { $('toolMenu').classList.add('hidden'); $('menuBtn').setAttribute('aria-expanded', 'false'); }
+$('menuBtn').onclick = () => { $('toolMenu').classList.contains('hidden') ? openMenu() : closeMenu(); };
+$('toolMenu').addEventListener('click', e => { if (e.target.closest('button')) closeMenu(); });
+document.addEventListener('click', e => { if (!$('toolbar').contains(e.target)) closeMenu(); });
+document.addEventListener('keydown', e => {
+  if ($('toolMenu').classList.contains('hidden')) return;
+  if (e.key === 'Escape') { closeMenu(); $('menuBtn').focus(); return; }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const items = [...$('toolMenu').querySelectorAll('button')], i = items.indexOf(document.activeElement);
+    const n = (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    items[n].focus();
+  }
+});
+
+$('stegoAction').onchange = () => {
+  const extract = $('stegoAction').value === 'extract';
+  $('stegoEmbedWrap').classList.toggle('hidden', extract);
+  $('stegoExtractWrap').classList.toggle('hidden', !extract);
+  $('stegoOutput').value = '';
+  updateUi();
+};
 $('method').onchange = updateUi;
 $('tryBoth').onchange = updateUi;
 
@@ -635,6 +754,8 @@ function refresh() {
   const needsPw = mode === 'hide' || mode === 'reveal';
   $('run').disabled = !(imageFile && (!needsPw || $('pw').value));
   $('recoverRun').disabled = !imageFile || recovering;
+  if (mode === 'stego' && $('stegoAction').value === 'embed') $('run').disabled = !(imageFile && $('stegoText').value.length);
+  if (mode === 'stego' && imageFile) updateStegoCapacity();
 }
 
 const drop = $('drop'), fileInput = $('file');
@@ -650,6 +771,7 @@ function pick(f) {
   detectOnLoad(f);
 }
 $('pw').oninput = refresh;
+$('stegoText').oninput = refresh;
 
 $('genToggle').onclick = () => {
   const show = $('genPanel').classList.contains('hidden');
@@ -905,12 +1027,197 @@ async function runSort() {
   status(msg, ext === fmt ? 'ok' : 'err');
 }
 
+
+// ==== IMGSTEGO BEGIN (pure) ====
+// Packet: "PVST" | version(1) | length(uint32 BE) | CRC-32(uint32 BE) | UTF-8 text,
+// written MSB-first into the lowest bit of R, G, B of each pixel in row-major order.
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (const b of bytes) { c ^= b; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ ((c & 1) ? 0xedb88320 : 0); }
+  return (c ^ 0xffffffff) >>> 0;
+}
+function stegoCapacity(pixelCount) { return Math.max(0, Math.floor(pixelCount * 3 / 8) - 13); }
+function stegoPacket(text) {
+  const body = new TextEncoder().encode(text), out = new Uint8Array(13 + body.length), dv = new DataView(out.buffer);
+  out.set([80, 86, 83, 84, 1], 0); dv.setUint32(5, body.length, false); dv.setUint32(9, crc32(body), false); out.set(body, 13);
+  return out;
+}
+function embedStego(rgba, text) {
+  const packet = stegoPacket(text), cap = stegoCapacity(rgba.length / 4);
+  if (packet.length - 13 > cap) throw new Error(`Message is too large: this image can hold ${cap.toLocaleString()} bytes of UTF-8 text.`);
+  const out = new Uint8ClampedArray(rgba); let bit = 0;
+  for (const byte of packet) for (let b = 7; b >= 0; b--, bit++) {
+    const i = Math.floor(bit / 3) * 4 + (bit % 3);
+    out[i] = (out[i] & 254) | ((byte >> b) & 1);
+  }
+  return out;
+}
+function extractStego(rgba) {
+  const read = n => { const out = new Uint8Array(n);
+    for (let bit = 0; bit < n * 8; bit++) { const i = Math.floor(bit / 3) * 4 + (bit % 3); out[bit >> 3] |= (rgba[i] & 1) << (7 - (bit & 7)); }
+    return out; };
+  if (rgba.length / 4 * 3 < 13 * 8) throw new Error('This image is too small to contain a hidden message.');
+  const head = read(13);
+  if (head[0] !== 80 || head[1] !== 86 || head[2] !== 83 || head[3] !== 84 || head[4] !== 1)
+    throw new Error('No PixelVeil hidden text was found in this image.');
+  const dv = new DataView(head.buffer), len = dv.getUint32(5, false), expected = dv.getUint32(9, false);
+  if (len > stegoCapacity(rgba.length / 4)) throw new Error('The hidden-message header is damaged, or the image was altered.');
+  const body = read(13 + len).slice(13);
+  if (crc32(body) !== expected) throw new Error('The hidden message failed its integrity check. The image may have been resized, edited or recompressed.');
+  return new TextDecoder('utf-8', { fatal: true }).decode(body);
+}
+// ==== IMGSTEGO END ====
+
+// ==== TEXTSTEGO BEGIN (pure apart from deriveEncKey) ====
+// Payload: version(1)=0x01 | salt(16) | nonce(12) | AES-256-GCM ciphertext+tag, AAD = "PVTX1".
+// Each byte becomes 4 invisible chars (2 bits each, most significant pair first).
+// U+200D (zero-width joiner) is deliberately NOT used: it appears inside normal emoji sequences.
+const ZW = ['\u200B', '\u2060', '\u2062', '\u2063'];
+const ZW_RE = /[\u200B\u2060\u2062\u2063]/g;
+const TEXT_AAD = new TextEncoder().encode('PVTX1');
+function zwEncode(bytes) {
+  let s = '';
+  for (const b of bytes) s += ZW[(b >> 6) & 3] + ZW[(b >> 4) & 3] + ZW[(b >> 2) & 3] + ZW[b & 3];
+  return s;
+}
+function zwStrip(text) { return text.replace(ZW_RE, ''); }
+function zwExtract(text) {
+  const chars = text.match(ZW_RE) || [];
+  if (!chars.length) throw new Error('No hidden message was found in this text.');
+  if (chars.length % 4) throw new Error('The hidden characters in this text are incomplete; it may have been edited or partly stripped.');
+  const out = new Uint8Array(chars.length / 4);
+  for (let i = 0; i < out.length; i++) {
+    let v = 0;
+    for (let j = 0; j < 4; j++) v = (v << 2) | ZW.indexOf(chars[i * 4 + j]);
+    out[i] = v;
+  }
+  return out;
+}
+async function hideTextInText(secret, decoy, password) {
+  const clean = zwStrip(decoy);
+  if (!clean.trim()) throw new Error('Enter some decoy text.');
+  if (!secret) throw new Error('Enter a secret message.');
+  const salt = crypto.getRandomValues(new Uint8Array(16)), nonce = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveEncKey(password, salt, 'encrypt');
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce, additionalData: TEXT_AAD }, key, new TextEncoder().encode(secret)));
+  const payload = new Uint8Array(1 + 16 + 12 + ct.length);
+  payload[0] = 1; payload.set(salt, 1); payload.set(nonce, 17); payload.set(ct, 29);
+  // insertion points: right after each run of whitespace (i.e. at the start of each following word)
+  const positions = [];
+  for (const m of clean.matchAll(/\s+/g)) positions.push(m.index + m[0].length);
+  if (!positions.length) positions.push(Array.from(clean)[0].length);   // single word: after its first character
+  const k = Math.min(positions.length, payload.length), n = payload.length;
+  let out = '', last = 0;
+  for (let j = 0; j < k; j++) {
+    const a = Math.floor(n * j / k), b = Math.floor(n * (j + 1) / k);
+    out += clean.slice(last, positions[j]) + zwEncode(payload.subarray(a, b));
+    last = positions[j];
+  }
+  return out + clean.slice(last);
+}
+async function revealTextFromText(carrier, password) {
+  const bytes = zwExtract(carrier);
+  if (bytes[0] !== 1 || bytes.length < 1 + 16 + 12 + 16) throw new Error('No PixelVeil hidden message was found in this text (or it is damaged).');
+  const salt = bytes.slice(1, 17), nonce = bytes.slice(17, 29), ct = bytes.slice(29);
+  const key = await deriveEncKey(password, salt, 'decrypt');
+  let pt;
+  try { pt = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: nonce, additionalData: TEXT_AAD }, key, ct)); }
+  catch (e) { throw new Error('Wrong password, or the text was altered or had its hidden characters removed.'); }
+  return new TextDecoder('utf-8', { fatal: true }).decode(pt);
+}
+// ==== TEXTSTEGO END ====
+
+async function updateStegoCapacity() {
+  try {
+    if (stegoDimsFile !== imageFile) { const { w, h } = await loadImageData(imageFile); stegoDims = { w, h }; stegoDimsFile = imageFile; }
+    const cap = stegoCapacity(stegoDims.w * stegoDims.h), used = new TextEncoder().encode($('stegoText').value).length;
+    $('stegoCapacity').textContent = `Capacity: ${cap.toLocaleString()} bytes of text · message: ${used.toLocaleString()} bytes`;
+    $('stegoCapacity').className = 'note' + (used > cap ? ' err' : '');
+  } catch (e) { $('stegoCapacity').textContent = 'Capacity unavailable for this image.'; }
+}
+
+async function runScrub() {
+  const { fmt, lossyOriginal } = resolveFormat();
+  status('Reading image…'); await tick();
+  const { rgba, w, h } = await loadImageData(imageFile);
+  const out = new Uint8ClampedArray(rgba);
+  if (!$('scrubAlpha').checked) flattenAlpha(out);
+  status('Writing a fresh image without metadata…'); await tick();
+  const { blob, ext, notes } = await encodeOutput(out, w, h, fmt);
+  const url = URL.createObjectURL(blob);
+  showResult({ inUrl: URL.createObjectURL(imageFile), inCaption: 'Original', outUrl: url, outCaption: 'Metadata removed',
+    outIsImage: true, dlUrl: url, dlName: `${stem(imageFile.name)}.clean.${ext}` });
+  let msg = `Done. Saved as a fresh ${LABEL[ext]} (lossless${notes.length ? ', ' + notes.join('; ') : ''}); no metadata from the original was copied.`;
+  if (lossyOriginal) msg += ' The original format is lossy, so PNG was used (the file may be larger than the original).';
+  status(msg, 'ok');
+}
+
+async function runStego() {
+  status('Reading image…'); await tick();
+  const { rgba, w, h } = await loadImageData(imageFile);
+  if ($('stegoAction').value === 'extract') {
+    $('stegoOutput').value = extractStego(rgba);
+    status('Hidden text extracted.', 'ok'); return;
+  }
+  const flat = flattenAlpha(rgba);   // semi-transparent pixels can't hold LSB data reliably
+  const out = embedStego(rgba, $('stegoText').value);
+  status('Encoding PNG…'); await tick();
+  const { blob } = await encodeOutput(out, w, h, 'png');
+  const url = URL.createObjectURL(blob);
+  showResult({ inUrl: URL.createObjectURL(imageFile), inCaption: 'Cover image', outUrl: url, outCaption: 'Contains hidden text',
+    outIsImage: true, dlUrl: url, dlName: `${stem(imageFile.name)}.stego.png` });
+  status('Done. Share the PNG file itself — resizing, editing or recompressing it destroys the hidden text.' + (flat ? ' Transparent areas were flattened onto white.' : ''), 'ok');
+}
+
+// ---- Hide Text in Text wiring ----
+function textStatus(msg, cls = '') { $('textStatus').textContent = msg; $('textStatus').className = 'note' + (cls ? ' ' + cls : ''); }
+function updateTextUi() {
+  const hideT = $('textAction').value === 'hide';
+  $('textHideWrap').classList.toggle('hidden', !hideT);
+  $('textRevealWrap').classList.toggle('hidden', hideT);
+  $('textPw2Wrap').classList.toggle('hidden', !hideT);
+  $('textRun').textContent = hideT ? 'Hide message' : 'Reveal message';
+  $('textOut').value = ''; $('textOutWrap').classList.add('hidden'); textStatus('');
+}
+$('textAction').onchange = updateTextUi;
+$('textRun').onclick = async () => {
+  const hideT = $('textAction').value === 'hide', pw = $('textPw').value;
+  try {
+    if (!pw) throw new Error('Enter a password.');
+    if (hideT) {
+      if (!$('textSecret').value) throw new Error('Enter a secret message.');
+      if (!zwStrip($('textDecoy').value).trim()) throw new Error('Enter some decoy text.');
+      if (pw !== $('textPw2').value) throw new Error('Passwords do not match.');
+    } else if (!$('textCarrier').value) throw new Error('Paste the text that contains the hidden message.');
+    $('textRun').disabled = true; $('textOutWrap').classList.add('hidden');
+    textStatus('Deriving key (Argon2id, this takes a moment)…'); await tick(30);
+    if (hideT) {
+      $('textOut').value = await hideTextInText($('textSecret').value, $('textDecoy').value, pw);
+      $('textOutLabel').textContent = 'Decoy text with hidden message — copy this exactly';
+      textStatus('Done. The text below looks identical to your decoy but carries the encrypted message. Use the copy button so the invisible characters are kept.', 'ok');
+    } else {
+      $('textOut').value = await revealTextFromText($('textCarrier').value, pw);
+      $('textOutLabel').textContent = 'Hidden message';
+      textStatus('Message decrypted.', 'ok');
+    }
+    $('textOutWrap').classList.remove('hidden');
+  } catch (e) { console.error(e); textStatus(e.message || String(e), 'err'); }
+  $('textRun').disabled = false;
+};
+$('textCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('textOut').value); $('textCopy').textContent = 'Copied!'; }
+  catch (e) { $('textOut').select(); $('textCopy').textContent = 'Could not copy \u2014 press Ctrl+C / \u2318C now'; }
+  setTimeout(() => { $('textCopy').textContent = 'Copy to clipboard'; }, 2000);
+};
+
 $('run').onclick = async () => {
   const pw = $('pw').value, hide = mode === 'hide', enc = $('method').value === 'encrypt';
   if (mode === 'hide' && pw !== $('pw2').value) { status('Passwords do not match.', 'err'); return; }
   $('run').disabled = true; $('result').classList.add('hidden');
   try {
     if (mode === 'sort') await runSort();
+    else if (mode === 'scrub') await runScrub();
+    else if (mode === 'stego') await runStego();
     else if (enc) await (hide ? runEncrypt(pw) : runDecrypt(pw));
     else await runScramble(pw, hide);
   } catch (e) { console.error(e); status(e.message || String(e), 'err'); }
