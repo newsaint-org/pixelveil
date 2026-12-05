@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PixelVeil 0.9</title>
+<title>PixelVeil 1.0</title>
 <style>
   :root { --bg:#0f1115; --panel:#181b22; --line:#2a2f3a; --text:#e8eaf0; --muted:#8b93a7; --accent:#7c9cff; --bad:#ff7b7b; --ok:#7be0a3; }
   @media (prefers-color-scheme: light) {
@@ -66,17 +66,6 @@
   .tool-menu button:hover, .tool-menu button:focus-visible { background:var(--bg); outline:none; }
   .tool-menu button.on { background:var(--accent); color:#fff; font-weight:600; }
 
-  .sw-row { display:flex; align-items:center; gap:10px; margin:14px 0 0; flex-wrap:wrap; }
-  .sw-row .sw-title { font-size:13px; color:var(--muted); min-width:92px; }
-  .sw-opt { font-size:14px; color:var(--muted); cursor:pointer; user-select:none; }
-  .sw-opt.on { color:var(--text); font-weight:600; }
-  .switch { position:relative; display:inline-block; width:46px; height:26px; margin:0; flex:none; }
-  .switch input { opacity:0; width:0; height:0; position:absolute; }
-  .switch .slider { position:absolute; inset:0; background:var(--line); border-radius:26px; transition:.18s; cursor:pointer; }
-  .switch .slider::before { content:""; position:absolute; width:20px; height:20px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.18s; box-shadow:0 1px 3px #0005; }
-  .switch input:checked + .slider { background:var(--accent); }
-  .switch input:checked + .slider::before { transform:translateX(20px); }
-  .switch input:focus-visible + .slider { outline:2px solid var(--accent); outline-offset:2px; }
   .file-chip { display:flex; align-items:center; gap:12px; margin-top:10px; padding:8px 10px; border:1px solid var(--accent); border-radius:10px; background:var(--bg); }
   .file-chip img, .file-chip .file-icon { width:56px; height:56px; object-fit:cover; border-radius:6px; flex:none; background:repeating-conic-gradient(#8883 0 25%, transparent 0 50%) 0 0/12px 12px; display:flex; align-items:center; justify-content:center; font-size:26px; }
   .file-chip .fc-name { color:var(--text); font-weight:600; font-size:14px; word-break:break-all; }
@@ -92,12 +81,41 @@
   .meta-badge.has { background:var(--bad); color:#fff; }
   .meta-badge.none { background:var(--ok); color:#fff; }
   .meta-badge.unk { background:var(--line); color:var(--text); }
+
+  /* ---- Option grid + segmented controls (replaces slider switches) ---- */
+  .opts { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap:12px 14px; margin:0 0 16px; align-items:start; }
+  .opt { display:flex; flex-direction:column; gap:6px; min-width:0; }
+  .opt-label { font-size:12px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); }
+  .opt-hint { font-size:12px; color:var(--muted); min-height:1.4em; }
+  .opt select { margin:0; }
+  .seg { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:3px; gap:3px; }
+  .seg button { min-height:38px; padding:6px 8px; border:0; border-radius:7px; background:transparent; color:var(--muted); font:inherit; font-size:14px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .seg button:not(.on):not(:disabled):hover { color:var(--text); }
+  #recoverSection, #sortSection, #scrubSection, #stegoSection { margin-top:16px; }
+  .seg button.on { background:var(--accent); color:#fff; font-weight:600; }
+  .seg button:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  .seg button:disabled { cursor:default; opacity:.45; }
+  .opt.disabled .opt-label, .opt.disabled .opt-hint { opacity:.5; }
+  .tool-hint { color:var(--muted); font-size:13px; margin:-8px 0 16px; }
+  #aboutSection h3 { font-size:15px; margin:18px 0 6px; }
+  #aboutSection h3:first-child { margin-top:0; }
+  #aboutSection p, #aboutSection li { font-size:14px; color:var(--text); }
+  #aboutSection ul { padding-left:20px; margin:6px 0; }
+  #aboutSection li { margin:4px 0; }
+  .ai-credit { margin-top:18px; padding-top:12px; border-top:1px solid var(--line); font-size:13px; color:var(--muted); }
+  footer.site { text-align:center; font-size:12px; color:var(--muted); margin-top:8px; }
+  @media (max-width:520px) {
+    main { padding:18px 12px 40px; }
+    .card { padding:14px; }
+    h1 { font-size:22px; }
+    .tool-menu { left:0; right:0; min-width:0; }
+  }
 </style>
 </head>
 <body>
 <main>
   <h1>PixelVeil</h1>
-  <p class="sub">Hide an image behind a password, in plain sight: encrypt it into pure noise, or scramble its pixels. Forgot the password? Try to recover it. Strip identifying metadata from photos or hide a text message inside an image. Just curious what colors are in an image? Sort it. Everything runs locally in your browser, including the encoders, so it works offline.</p>
+  <p class="sub">Private image tools that run entirely in your browser.</p>
 
   <div class="card">
     <div class="toolbar" id="toolbar">
@@ -108,26 +126,24 @@
         <button type="button" role="menuitem" id="tabStego">Steganography</button>
         <button type="button" role="menuitem" id="tabScrub">Metadata</button>
         <button type="button" role="menuitem" id="tabSort">Fun</button>
+        <hr style="border:0;border-top:1px solid var(--line);margin:4px 6px">
+        <button type="button" role="menuitem" id="tabAbout">About</button>
       </nav>
     </div>
+    <p class="tool-hint" id="toolHint"></p>
 
     <div id="methodWrap">
     <select id="method" class="hidden"><option value="encrypt" selected>Encrypt</option><option value="scramble">Scramble</option></select>
     <select id="pvMode" class="hidden"><option value="hide" selected>Hide</option><option value="reveal">Reveal</option></select>
     <select id="pvRecovery" class="hidden"><option value="no" selected>No</option><option value="yes">Yes</option></select>
-    <div class="sw-row" style="margin-top:0"><span class="sw-title">Method</span><span class="sw-opt" data-for="swMethod" data-val="0">Encrypt</span><label class="switch"><input type="checkbox" id="swMethod" aria-label="Method: Encrypt or Scramble"><span class="slider"></span></label><span class="sw-opt" data-for="swMethod" data-val="1">Scramble</span></div>
-    <div class="note" id="methodNote" style="margin:6px 0 0"></div>
-    <div class="sw-row"><span class="sw-title">Mode</span><span class="sw-opt" data-for="swMode" data-val="0">Hide</span><label class="switch"><input type="checkbox" id="swMode" aria-label="Mode: Hide or Reveal"><span class="slider"></span></label><span class="sw-opt" data-for="swMode" data-val="1">Reveal</span></div>
-    <div id="pvRecoveryWrap" class="hidden"><div class="sw-row"><span class="sw-title">Recovery</span><span class="sw-opt" data-for="swRecovery" data-val="0">Off</span><label class="switch"><input type="checkbox" id="swRecovery" aria-label="Password recovery"><span class="slider"></span></label><span class="sw-opt" data-for="swRecovery" data-val="1">On (forgot the password)</span></div></div>
-    <div style="height:14px"></div>
+    <div class="opts">
+      <div class="opt"><span class="opt-label">Method</span><div class="seg" role="radiogroup" aria-label="Method" data-target="method"><button type="button" role="radio" data-v="encrypt">Encrypt</button><button type="button" role="radio" data-v="scramble">Scramble</button></div><div class="opt-hint" id="methodNote"></div></div>
+      <div class="opt"><span class="opt-label">Mode</span><div class="seg" role="radiogroup" aria-label="Mode" data-target="pvMode"><button type="button" role="radio" data-v="hide">Hide</button><button type="button" role="radio" data-v="reveal">Reveal</button></div><div class="opt-hint" id="modeNote"></div></div>
+      <div class="opt" id="pvRecoveryWrap"><span class="opt-label">Recovery</span><div class="seg" role="radiogroup" aria-label="Password recovery" data-target="pvRecovery"><button type="button" role="radio" data-v="no">Off</button><button type="button" role="radio" data-v="yes">On</button></div><div class="opt-hint" id="recoveryNote"></div></div>
+    </div>
     </div>
 
-    <div id="tryBothWrap" class="hidden">
-      <label class="check-row">
-        <input type="checkbox" id="tryBoth">
-        <span class="note">Also try the other method for each password (slower — use this if you're not sure which one you used)</span>
-      </label>
-    </div>
+    <input type="checkbox" id="tryBoth" class="hidden">
 
     <div id="drop"><span id="dropText">Drop an image here, or click to choose one</span>
       <input id="file" type="file" accept="image/*,.jxl" class="hidden">
@@ -139,7 +155,7 @@
     <label for="pw">Password</label>
     <input id="pw" type="password" autocomplete="off">
     <div id="confirmWrap">
-      <label for="pw2">Confirm password <span class="note">(a typo here means the image can't be recovered)</span></label>
+      <label for="pw2">Confirm password <span class="note">(must match)</span></label>
       <input id="pw2" type="password" autocomplete="off">
     </div>
 
@@ -156,16 +172,19 @@
         <div id="genResult" class="hidden" style="margin-top:10px">
           <div id="genPreview"></div>
           <button type="button" id="genCopy" class="linklike" style="margin-top:6px">Copy to clipboard</button>
-          <div class="note" style="margin-top:6px">Shown once, here, so you can save it — PixelVeil never stores it.</div>
+          <div class="note" style="margin-top:6px">Shown once — PixelVeil never stores it.</div>
         </div>
       </div>
     </div>
     </div>
 
     <div id="recoverSection" class="hidden">
-      <div class="sw-row" style="margin-top:0"><span class="sw-title">Speed</span><span class="sw-opt" data-for="swSlow" data-val="0">Fast</span><label class="switch"><input type="checkbox" id="swSlow" aria-label="Recovery speed: Fast or Slow"><span class="slider"></span></label><span class="sw-opt" data-for="swSlow" data-val="1">Slow (try variations)</span></div>
-      <div class="note" id="speedNote" style="margin:6px 0 0">Fast tries each password exactly as written.</div>
-      <label>Password dictionary</label>
+      <input type="checkbox" id="swSlow" class="hidden">
+      <div class="opts">
+        <div class="opt"><span class="opt-label">Speed</span><div class="seg" role="radiogroup" aria-label="Recovery speed" data-target="swSlow"><button type="button" role="radio" data-v="0">Fast</button><button type="button" role="radio" data-v="1">Slow</button></div><div class="opt-hint" id="speedNote">Exact passwords only</div></div>
+        <div id="tryBothWrap"><div class="opt"><span class="opt-label">Methods to try</span><div class="seg" role="radiogroup" aria-label="Methods to try" data-target="tryBoth"><button type="button" role="radio" data-v="0">Selected</button><button type="button" role="radio" data-v="1">Both</button></div><div class="opt-hint">Both = slower</div></div></div>
+      </div>
+      <label style="margin-top:0">Password dictionary</label>
       <label class="check-row">
         <input type="checkbox" id="useBuiltin" checked>
         <span class="note">Include the built-in list of <span id="builtinCount">0</span> very common passwords</span>
@@ -182,47 +201,72 @@
         <div id="recoverProgressText" class="note" style="margin-top:6px"></div>
       </div>
       <div id="recoverResults" class="hidden"></div>
-      <p class="note" style="margin-top:12px">For recovering your own forgotten password on a file you already have — everything runs locally and nothing is uploaded anywhere. <strong>Encrypt</strong> attempts are certain (a wrong password is always detected). <strong>Scramble</strong> has no such check, so you'll be shown the best-looking candidates to confirm by eye.</p>
     </div>
 
     <div id="sortSection" class="hidden">
-      <label style="margin-top:0">Sort by</label>
-      <select id="sortKey">
-        <option value="luma" selected>Brightness</option>
-        <option value="hue">Hue</option>
-        <option value="red">Red channel</option>
-        <option value="green">Green channel</option>
-        <option value="blue">Blue channel</option>
-      </select>
       <select id="sortDir" class="hidden"><option value="asc" selected>Ascending</option><option value="desc">Descending</option></select>
-      <div class="sw-row"><span class="sw-title">Direction</span><span class="sw-opt" data-for="swSortDir" data-val="0">Ascending</span><label class="switch"><input type="checkbox" id="swSortDir" aria-label="Sort direction"><span class="slider"></span></label><span class="sw-opt" data-for="swSortDir" data-val="1">Descending</span></div>
-      <label class="check-row" style="margin-top:14px">
-        <input type="checkbox" id="sortPerRow">
-        <span class="note">Sort each row separately, instead of the whole image at once</span>
-      </label>
-      <p class="note" style="margin-top:8px">Just for fun: rearranges every pixel by color so you can see what's in an image's palette. It does not hide or extract anything, and it can't be undone.</p>
+      <input type="checkbox" id="sortPerRow" class="hidden">
+      <div class="opts">
+        <div class="opt"><label class="opt-label" for="sortKey" style="margin:0">Sort by</label>
+          <select id="sortKey">
+            <option value="luma" selected>Brightness</option>
+            <option value="hue">Hue</option>
+            <option value="red">Red channel</option>
+            <option value="green">Green channel</option>
+            <option value="blue">Blue channel</option>
+          </select><div class="opt-hint"></div></div>
+        <div class="opt"><span class="opt-label">Direction</span><div class="seg" role="radiogroup" aria-label="Direction" data-target="sortDir"><button type="button" role="radio" data-v="asc">Ascending</button><button type="button" role="radio" data-v="desc">Descending</button></div><div class="opt-hint"></div></div>
+        <div class="opt"><span class="opt-label">Scope</span><div class="seg" role="radiogroup" aria-label="Sort scope" data-target="sortPerRow"><button type="button" role="radio" data-v="0">Whole image</button><button type="button" role="radio" data-v="1">Each row</button></div><div class="opt-hint"></div></div>
+      </div>
     </div>
 
     <div id="scrubSection" class="hidden">
-      <p class="note" style="margin-top:0"><strong>Metadata scrubber:</strong> decodes the visible pixels and writes a brand-new image. EXIF, GPS location, camera/lens details, timestamps, comments, embedded thumbnails and other container metadata are not copied. Any EXIF rotation is baked into the pixels so the photo still displays the right way up.</p>
-      <label class="check-row"><input type="checkbox" id="scrubAlpha" checked><span class="note">Keep transparency (when the image has any)</span></label>
+      <input type="checkbox" id="scrubAlpha" class="hidden" checked>
+      <div class="opts"><div class="opt"><span class="opt-label">Transparency</span><div class="seg" role="radiogroup" aria-label="Transparency" data-target="scrubAlpha"><button type="button" role="radio" data-v="1">Keep</button><button type="button" role="radio" data-v="0">Flatten</button></div><div class="opt-hint">Flatten = white background</div></div></div>
       <div id="metaPanel" class="hidden"></div>
     </div>
 
     <div id="stegoSection" class="hidden">
       <select id="stegoAction" class="hidden"><option value="embed" selected>Embed</option><option value="extract">Extract</option></select>
-      <div class="sw-row" style="margin-top:0"><span class="sw-title">Action</span><span class="sw-opt" data-for="swStego" data-val="0">Embed text</span><label class="switch"><input type="checkbox" id="swStego" aria-label="Embed or extract hidden text"><span class="slider"></span></label><span class="sw-opt" data-for="swStego" data-val="1">Extract text</span></div>
+      <div class="opts"><div class="opt"><span class="opt-label">Action</span><div class="seg" role="radiogroup" aria-label="Action" data-target="stegoAction"><button type="button" role="radio" data-v="embed">Embed text</button><button type="button" role="radio" data-v="extract">Extract text</button></div><div class="opt-hint"></div></div></div>
       <div id="stegoEmbedWrap">
         <label for="stegoText">Hidden text</label>
         <textarea id="stegoText" rows="6" placeholder="Type the message to hide inside the image's pixels"></textarea>
         <div id="stegoCapacity" class="note" style="margin-top:6px"></div>
-        <p class="note">Stores the message in the lowest bit of each colour channel and saves as PNG. The change is invisible to the eye, but resizing, editing or recompression destroys the message. This is concealment, not encryption &mdash; use the <em>Scrambler</em> tool's Encrypt method if it must stay secret.</p>
+        <p class="opt-hint">Saves as PNG &middot; hidden, not encrypted &middot; don&rsquo;t resize or recompress</p>
       </div>
       <div id="stegoExtractWrap" class="hidden">
-        <p class="note">Choose a PNG previously created with <em>Embed hidden text</em>.</p>
+        <p class="opt-hint">Choose a PNG made with <em>Embed text</em>.</p>
         <label for="stegoOutput">Extracted text</label>
         <textarea id="stegoOutput" rows="6" readonly></textarea>
       </div>
+    </div>
+
+    <div id="aboutSection" class="hidden">
+      <h3>What PixelVeil is</h3>
+      <p>PixelVeil is a set of private image tools in a single HTML file. Everything, including the image encoders, runs locally in your browser: nothing is uploaded, and it works offline.</p>
+
+      <h3>Scrambler</h3>
+      <ul>
+        <li><strong>Encrypt</strong> (recommended) uses AES-256-GCM with an Argon2id-derived key. The result is a rectangle of pure static, roughly the size of the original file, with no recognisable header. Revealing it returns your exact original file, and a wrong password or any alteration is detected. It is only as strong as your password, so use a long passphrase.</li>
+        <li><strong>Scramble</strong> shuffles the pixels using your password. The image keeps its size and looks like coloured noise, but its colours are unchanged, so it leaks the colour histogram. It is obscurity, not encryption, and won&rsquo;t stop a determined attacker.</li>
+        <li><strong>Recovery</strong> helps you recover your own forgotten password on a file you already have. <em>Fast</em> tries each password exactly as written. <em>Slow</em> also tries common variations: capitalisation, letter swaps (a&rarr;@, o&rarr;0, e&rarr;3, i&rarr;1, s&rarr;$), the password reversed, and endings such as 1, 123, !, # and recent years (about 60 extra guesses per password). Encrypt guesses are certain; Scramble has no built-in check, so you&rsquo;re shown the best-looking candidates to confirm by eye.</li>
+        <li>A lost password cannot be recovered any other way.</li>
+      </ul>
+
+      <h3>Steganography</h3>
+      <p>Hides a text message in the lowest bit of each colour channel and saves the result as PNG. The change is invisible to the eye, and a checksum detects damage. It is concealment, not encryption: anyone who knows the method can read the message. Use the Scrambler&rsquo;s Encrypt method if it must stay secret.</p>
+
+      <h3>Metadata</h3>
+      <p>Shows the metadata found in JPEG, PNG and WebP files (camera details, dates, GPS location, software, author fields, XMP, IPTC, comments and thumbnails), highlighting anything that could identify you or where a photo was taken. Scrubbing decodes the visible pixels and writes a brand-new image, so no metadata from the original is copied. Any EXIF rotation is baked into the pixels, and the output is checked afterwards.</p>
+
+      <h3>Fun</h3>
+      <p>Sorts every pixel by brightness, hue or a colour channel so you can see an image&rsquo;s palette. It doesn&rsquo;t hide or extract anything and can&rsquo;t be undone.</p>
+
+      <h3>Output formats</h3>
+      <p>&ldquo;Same as original&rdquo; keeps PNG, WebP and JPEG XL as they are. Lossy formats (JPEG, AVIF, GIF&hellip;) are saved as lossless PNG instead. Hidden data must stay lossless: re-saving as JPEG, resizing, or uploading to a site that recompresses images destroys it permanently.</p>
+
+      <p class="ai-credit">Created with the use of generative AI.</p>
     </div>
 
     <div id="fmtWrap">
@@ -233,7 +277,7 @@
       <option value="webp">WebP (lossless)</option>
       <option value="jxl" id="jxlOpt">JPEG XL (lossless)</option>
     </select>
-    <div class="note" style="margin-top:6px">“Same as original” keeps PNG, WebP and JPEG XL as they are. Anything else (JPEG, AVIF, GIF…) is lossy, so it is saved as lossless PNG instead.</div>
+    <div class="opt-hint" style="margin-top:6px">Lossy originals (JPEG, AVIF, GIF…) are saved as PNG.</div>
     </div>
 
     <button id="run" class="go" disabled>Scramble</button>
@@ -248,7 +292,7 @@
     <a id="dl" class="dl" download>Download</a>
   </div>
 
-  <p class="note"><strong>Encrypt</strong> uses AES-256-GCM with an Argon2id key, so it is only as strong as your password: use a long passphrase. <strong>Scramble</strong> is only obscurity: the image's colors are unchanged, so it leaks the color histogram and will not stop a determined attacker. In both modes the hidden image must stay lossless: re-saving as JPEG, resizing, or uploading to a site that recompresses images destroys the data permanently. A lost password cannot be recovered.</p>
+  <footer class="site">PixelVeil &middot; Created with the use of generative AI.</footer>
 </main>
 
 <!-- ============ CORE (pure functions, tested in Node) ============ -->
@@ -636,7 +680,8 @@ const TINY_JXL = '/woAELASCAgQADwASxiLFcJJ5tkB9iaLWPgD';   // 1x1 JPEG XL, used 
 const MIME  = { png:'image/png', webp:'image/webp', jxl:'image/jxl' };
 const LABEL = { png:'PNG', webp:'WebP', jxl:'JPEG XL' };
 const NAME_MIME = { png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', webp:'image/webp', gif:'image/gif', avif:'image/avif', jxl:'image/jxl', bmp:'image/bmp' };
-const TOOL_NAMES = { scrambler:'Scrambler', stego:'Steganography', scrub:'Metadata', sort:'Fun' };
+const TOOL_NAMES = { scrambler:'Scrambler', stego:'Steganography', scrub:'Metadata', sort:'Fun', about:'About' };
+const TOOL_HINTS = { scrambler:'Hide an image behind a password.', stego:'Hide a text message inside an image.', scrub:'View and remove photo metadata.', sort:'Rearrange pixels by colour.', about:'' };
 let tool = 'scrambler';
 let stegoDims = null, stegoDimsFile = null, metaShownFor = null;
 // The Scrambler tool's three dropdowns map onto the original internal modes: hide / reveal / recover.
@@ -658,21 +703,25 @@ let mode = 'hide', imageFile = null, nativeJxl = false, urls = [], recoverStopFl
 })();
 $('builtinCount').textContent = BUILTIN_PASSWORDS.length;
 
-const METHOD_NOTE = {
-  encrypt: 'AES-256-GCM with an Argon2id-derived key. The result is a rectangle of pure static, about the size of your original file, with no recognizable header. Revealing it gives back your exact original file. A wrong password or any alteration is detected.',
-  scramble: 'Shuffles the pixels using your password. Keeps the image size and the result looks like colored noise, but it is only obscurity: the image’s colors are unchanged, so it will not stand up to a determined attacker.'
-};
+const METHOD_NOTE = { encrypt:'Strong \u00B7 AES-256 encryption', scramble:'Weak \u00B7 shuffles pixels only' };
 
 function updateUi() {
   syncMode();
   const method = $('method').value, hide = mode === 'hide', reveal = mode === 'reveal', recover = mode === 'recover', sort = mode === 'sort', scrub = mode === 'scrub', stego = mode === 'stego';
   const enc = method === 'encrypt';
-  [['tabScrambler','scrambler'],['tabStego','stego'],['tabScrub','scrub'],['tabSort','sort']].forEach(([id, t]) => $(id).classList.toggle('on', tool === t));
+  [['tabScrambler','scrambler'],['tabStego','stego'],['tabScrub','scrub'],['tabSort','sort'],['tabAbout','about']].forEach(([id, t]) => $(id).classList.toggle('on', tool === t));
   $('currentTool').textContent = TOOL_NAMES[tool];
-  $('pvRecoveryWrap').classList.toggle('hidden', $('pvMode').value !== 'reveal');
+  const about = tool === 'about', inReveal = $('pvMode').value === 'reveal';
+  $('toolHint').textContent = TOOL_HINTS[tool]; $('toolHint').classList.toggle('hidden', about);
+  $('pvRecoveryWrap').classList.toggle('disabled', !inReveal);
+  $('pvRecoveryWrap').querySelectorAll('button').forEach(b => b.disabled = !inReveal);
+  $('modeNote').textContent = inReveal ? 'Restore a hidden image' : 'Protect an image';
+  $('recoveryNote').textContent = !inReveal ? 'Reveal mode only' : ($('pvRecovery').value === 'yes' ? 'Forgot the password' : 'Know the password');
+  $('aboutSection').classList.toggle('hidden', !about);
+  ['drop', 'fileName'].forEach(id => $(id).classList.toggle('hidden', about));
+  if (about) $('detectInfo').classList.add('hidden');
 
   $('methodWrap').classList.toggle('hidden', tool !== 'scrambler');
-  $('tryBothWrap').classList.toggle('hidden', !recover);
   $('pwSection').classList.toggle('hidden', !(hide || reveal));
   $('recoverSection').classList.toggle('hidden', !recover);
   $('sortSection').classList.toggle('hidden', !sort);
@@ -689,8 +738,8 @@ function updateUi() {
   $('fmtWrap').classList.toggle('hidden', !needsFmt);
   $('methodNote').textContent = tool === 'scrambler' ? METHOD_NOTE[method] : '';
 
-  $('run').classList.toggle('hidden', recover);
-  $('status').classList.toggle('hidden', recover);
+  $('run').classList.toggle('hidden', recover || about);
+  $('status').classList.toggle('hidden', recover || about);
   if (hide) $('run').textContent = enc ? 'Encrypt' : 'Scramble';
   else if (reveal) $('run').textContent = enc ? 'Decrypt' : 'Unscramble';
   else if (sort) $('run').textContent = 'Sort pixels';
@@ -704,31 +753,39 @@ function updateUi() {
   $('recoverResults').classList.add('hidden'); $('recoverResults').innerHTML = '';
   $('recoverProgressWrap').classList.add('hidden');
   $('recoverStop').classList.add('hidden'); $('recoverRun').classList.remove('hidden');
+  paintSegs();
   refresh();
 }
-// ---- Toggle switches: each drives a hidden <select>, so existing code keeps reading .value ----
-const SWITCHES = [['swMethod','method','encrypt','scramble'], ['swMode','pvMode','hide','reveal'], ['swRecovery','pvRecovery','no','yes'],
-                  ['swStego','stegoAction','embed','extract'], ['swSortDir','sortDir','asc','desc']];
-function paintSwitch(id) {
-  const on = $(id).checked;
-  document.querySelectorAll(`.sw-opt[data-for="${id}"]`).forEach(el => el.classList.toggle('on', (el.dataset.val === '1') === on));
+// ---- Segmented controls: each drives a hidden <select> or checkbox, so existing code keeps reading .value / .checked ----
+function segValue(t) { return t.type === 'checkbox' ? (t.checked ? '1' : '0') : t.value; }
+function paintSegs() {
+  document.querySelectorAll('.seg').forEach(seg => {
+    const v = segValue($(seg.dataset.target));
+    seg.querySelectorAll('button').forEach(b => { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
+  });
 }
-for (const [sw, sel, a, b] of SWITCHES) {
-  $(sw).checked = $(sel).value === b; paintSwitch(sw);
-  $(sw).addEventListener('change', () => { $(sel).value = $(sw).checked ? b : a; paintSwitch(sw); $(sel).dispatchEvent(new Event('change')); });
+function setSeg(seg, v) {
+  const t = $(seg.dataset.target);
+  if (segValue(t) === v) return;
+  if (t.type === 'checkbox') t.checked = v === '1'; else t.value = v;
+  t.dispatchEvent(new Event('change'));
+  paintSegs();
 }
-document.querySelectorAll('.sw-opt').forEach(el => el.onclick = () => {
-  const box = $(el.dataset.for), want = el.dataset.val === '1';
-  if (box.checked !== want) { box.checked = want; box.dispatchEvent(new Event('change')); }
+document.querySelectorAll('.seg').forEach(seg => {
+  seg.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) setSeg(seg, b.dataset.v); });
+  seg.addEventListener('keydown', e => {
+    if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)) return;
+    e.preventDefault();
+    const bs = [...seg.querySelectorAll('button')], i = bs.findIndex(b => b.classList.contains('on'));
+    const n = bs[(i + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length];
+    if (!n.disabled) { setSeg(seg, n.dataset.v); n.focus(); }
+  });
 });
 $('swSlow').addEventListener('change', () => {
-  paintSwitch('swSlow');
-  $('speedNote').textContent = $('swSlow').checked
-    ? 'Slow also tries common variations of each password: capitalisation, letter swaps (a\u2192@, o\u21920, e\u21923, i\u21921, s\u2192$), reversed, and endings like 1, 123, !, # and recent years. Roughly 90\u00D7 more attempts.'
-    : 'Fast tries each password exactly as written.';
+  $('speedNote').textContent = $('swSlow').checked ? '+ ~60 variations per password' : 'Exact passwords only';
   updateDictSummary();
 });
-paintSwitch('swSlow');
+$('sortDir').onchange = $('sortPerRow').onchange = $('scrubAlpha').onchange = paintSegs;
 
 // ---- Passwords never carry over between tools or between Hide/Reveal ----
 function clearSecrets() {
@@ -742,6 +799,7 @@ $('tabScrambler').onclick = () => switchTool('scrambler');
 $('tabStego').onclick = () => switchTool('stego');
 $('tabScrub').onclick = () => switchTool('scrub');
 $('tabSort').onclick = () => switchTool('sort');
+$('tabAbout').onclick = () => switchTool('about');
 $('pvMode').onchange = () => { clearSecrets(); updateUi(); };
 $('pvRecovery').onchange = updateUi;
 
