@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PixelVeil 1.0</title>
+<title>PixelVeil 1.1</title>
 <style>
   :root { --bg:#0f1115; --panel:#181b22; --line:#2a2f3a; --text:#e8eaf0; --muted:#8b93a7; --accent:#7c9cff; --bad:#ff7b7b; --ok:#7be0a3; }
   @media (prefers-color-scheme: light) {
@@ -91,7 +91,7 @@
   .seg { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:3px; gap:3px; }
   .seg button { min-height:38px; padding:6px 8px; border:0; border-radius:7px; background:transparent; color:var(--muted); font:inherit; font-size:14px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .seg button:not(.on):not(:disabled):hover { color:var(--text); }
-  #recoverSection, #sortSection, #scrubSection, #stegoSection { margin-top:16px; }
+  #recoverSection, #sortSection, #scrubSection, #stegoSection, #redactSection, #bitsSection, #hashSection { margin-top:16px; }
   .seg button.on { background:var(--accent); color:#fff; font-weight:600; }
   .seg button:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
   .seg button:disabled { cursor:default; opacity:.45; }
@@ -104,6 +104,24 @@
   #aboutSection li { margin:4px 0; }
   .ai-credit { margin-top:18px; padding-top:12px; border-top:1px solid var(--line); font-size:13px; color:var(--muted); }
   footer.site { text-align:center; font-size:12px; color:var(--muted); margin-top:8px; }
+  .menu-group { font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); padding:8px 12px 2px; }
+  .panel { margin-top:14px; border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:var(--bg); }
+  .panel h4 { margin:0 0 8px; font-size:14px; }
+  .panel table { width:100%; border-collapse:collapse; font-size:13px; }
+  .panel td { padding:5px 6px; border-top:1px solid var(--line); vertical-align:top; word-break:break-word; }
+  .panel td:first-child { color:var(--muted); width:34%; }
+  .mono { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:13px; word-break:break-all; }
+  input[type=text] { width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; }
+  .btn2 { min-height:38px; padding:6px 14px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--text); font:inherit; font-size:14px; cursor:pointer; }
+  .btn2:disabled { opacity:.45; cursor:default; }
+  .row-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px; }
+  .pw-meter { display:flex; align-items:center; gap:10px; margin-top:8px; flex-wrap:wrap; }
+  .pw-bar { display:grid; grid-template-columns:repeat(5, 1fr); gap:4px; width:min(220px, 100%); }
+  .pw-bar i { height:6px; border-radius:3px; background:var(--line); }
+  .redact-stage { position:relative; margin-top:12px; display:flex; justify-content:center; background:repeating-conic-gradient(#8882 0 25%, transparent 0 50%) 0 0/16px 16px; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .redact-stage canvas { display:block; max-width:100%; max-height:65vh; width:auto; height:auto; touch-action:none; cursor:crosshair; }
+  .redact-band { position:absolute; border:2px dashed var(--accent); background:#7c9cff33; pointer-events:none; }
+  .ok-text { color:var(--ok); } .err-text { color:var(--bad); }
   @media (max-width:520px) {
     main { padding:18px 12px 40px; }
     .card { padding:14px; }
@@ -122,11 +140,17 @@
       <span id="currentTool" class="current-tool">Scrambler</span>
       <button type="button" id="menuBtn" class="menu-btn" aria-label="Open tools menu" aria-haspopup="true" aria-expanded="false" aria-controls="toolMenu">&#9776;</button>
       <nav id="toolMenu" class="tool-menu hidden" role="menu" aria-label="Tools">
+        <div class="menu-group">Protect</div>
         <button type="button" role="menuitem" id="tabScrambler" class="on">Scrambler</button>
         <button type="button" role="menuitem" id="tabStego">Steganography</button>
+        <div class="menu-group">Clean</div>
         <button type="button" role="menuitem" id="tabScrub">Metadata</button>
+        <button type="button" role="menuitem" id="tabRedact">Redact</button>
+        <div class="menu-group">Inspect</div>
+        <button type="button" role="menuitem" id="tabBits">Bit Viewer</button>
+        <button type="button" role="menuitem" id="tabHash">Checksum</button>
+        <div class="menu-group">More</div>
         <button type="button" role="menuitem" id="tabSort">Fun</button>
-        <hr style="border:0;border-top:1px solid var(--line);margin:4px 6px">
         <button type="button" role="menuitem" id="tabAbout">About</button>
       </nav>
     </div>
@@ -154,6 +178,7 @@
     <div id="pwSection">
     <label for="pw">Password</label>
     <input id="pw" type="password" autocomplete="off">
+    <div class="pw-meter hidden" id="pwMeter"><div class="pw-bar"><i></i><i></i><i></i><i></i><i></i></div><span class="opt-hint" id="pwMeterText"></span></div>
     <div id="confirmWrap">
       <label for="pw2">Confirm password <span class="note">(must match)</span></label>
       <input id="pw2" type="password" autocomplete="off">
@@ -228,18 +253,67 @@
 
     <div id="stegoSection" class="hidden">
       <select id="stegoAction" class="hidden"><option value="embed" selected>Embed</option><option value="extract">Extract</option></select>
-      <div class="opts"><div class="opt"><span class="opt-label">Action</span><div class="seg" role="radiogroup" aria-label="Action" data-target="stegoAction"><button type="button" role="radio" data-v="embed">Embed text</button><button type="button" role="radio" data-v="extract">Extract text</button></div><div class="opt-hint"></div></div></div>
+      <input type="checkbox" id="stegoProtect" class="hidden">
+      <div class="opts">
+        <div class="opt"><span class="opt-label">Action</span><div class="seg" role="radiogroup" aria-label="Action" data-target="stegoAction"><button type="button" role="radio" data-v="embed">Embed text</button><button type="button" role="radio" data-v="extract">Extract text</button></div><div class="opt-hint" id="stegoActionNote"></div></div>
+        <div class="opt" id="stegoProtectWrap"><span class="opt-label">Protection</span><div class="seg" role="radiogroup" aria-label="Protection" data-target="stegoProtect"><button type="button" role="radio" data-v="0">None</button><button type="button" role="radio" data-v="1">Password</button></div><div class="opt-hint" id="stegoProtectNote"></div></div>
+      </div>
+      <div id="stegoPwWrap" class="hidden">
+        <label for="stegoPw" id="stegoPwLabel" style="margin-top:0">Password</label>
+        <input id="stegoPw" type="password" autocomplete="off">
+        <div class="pw-meter hidden" id="stegoMeter"><div class="pw-bar"><i></i><i></i><i></i><i></i><i></i></div><span class="opt-hint" id="stegoMeterText"></span></div>
+        <div id="stegoPw2Wrap">
+          <label for="stegoPw2">Confirm password <span class="note">(must match)</span></label>
+          <input id="stegoPw2" type="password" autocomplete="off">
+        </div>
+      </div>
       <div id="stegoEmbedWrap">
         <label for="stegoText">Hidden text</label>
         <textarea id="stegoText" rows="6" placeholder="Type the message to hide inside the image's pixels"></textarea>
         <div id="stegoCapacity" class="note" style="margin-top:6px"></div>
-        <p class="opt-hint">Saves as PNG &middot; hidden, not encrypted &middot; don&rsquo;t resize or recompress</p>
       </div>
       <div id="stegoExtractWrap" class="hidden">
-        <p class="opt-hint">Choose a PNG made with <em>Embed text</em>.</p>
         <label for="stegoOutput">Extracted text</label>
         <textarea id="stegoOutput" rows="6" readonly></textarea>
       </div>
+    </div>
+
+    <div id="redactSection" class="hidden">
+      <select id="redactStyle" class="hidden"><option value="black" selected>Black box</option><option value="pixelate">Pixelate</option><option value="blur">Blur</option></select>
+      <div class="opts"><div class="opt"><span class="opt-label">Effect</span><div class="seg" role="radiogroup" aria-label="Effect" data-target="redactStyle"><button type="button" role="radio" data-v="black">Black box</button><button type="button" role="radio" data-v="pixelate">Pixelate</button><button type="button" role="radio" data-v="blur">Blur</button></div><div class="opt-hint" id="redactNote"></div></div></div>
+      <div id="redactStage" class="redact-stage hidden"><canvas id="redactCanvas" aria-label="Image to redact: drag to mark areas"></canvas><div id="redactBand" class="redact-band hidden"></div></div>
+      <div class="row-tools">
+        <button type="button" id="redactUndo" class="btn2" disabled>Undo</button>
+        <button type="button" id="redactClear" class="btn2" disabled>Clear all</button>
+        <span id="redactCount" class="opt-hint">Choose an image, then drag over areas to hide.</span>
+      </div>
+    </div>
+
+    <div id="bitsSection" class="hidden">
+      <select id="bitChannel" class="hidden"><option value="rgb" selected>All</option><option value="r">R</option><option value="g">G</option><option value="b">B</option></select>
+      <div class="opts">
+        <div class="opt"><span class="opt-label">Channel</span><div class="seg" role="radiogroup" aria-label="Channel" data-target="bitChannel"><button type="button" role="radio" data-v="rgb">All</button><button type="button" role="radio" data-v="r">Red</button><button type="button" role="radio" data-v="g">Green</button><button type="button" role="radio" data-v="b">Blue</button></div><div class="opt-hint"></div></div>
+        <div class="opt"><label class="opt-label" for="bitPlane" style="margin:0">Bit</label>
+          <select id="bitPlane">
+            <option value="0" selected>0 &mdash; lowest (hidden data lives here)</option>
+            <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+            <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+            <option value="7">7 &mdash; highest (shows the picture)</option>
+          </select><div class="opt-hint">Each pixel becomes black (0) or white (1)</div></div>
+      </div>
+      <div id="bitsReport" class="panel hidden"></div>
+    </div>
+
+    <div id="hashSection" class="hidden">
+      <select id="hashAlgo" class="hidden"><option value="SHA-256" selected>SHA-256</option><option value="SHA-512">SHA-512</option><option value="SHA-1">SHA-1</option></select>
+      <select id="hashCompare" class="hidden"><option value="none" selected>Off</option><option value="file">File</option><option value="hash">Checksum</option></select>
+      <div class="opts">
+        <div class="opt"><span class="opt-label">Algorithm</span><div class="seg" role="radiogroup" aria-label="Algorithm" data-target="hashAlgo"><button type="button" role="radio" data-v="SHA-256">SHA-256</button><button type="button" role="radio" data-v="SHA-512">SHA-512</button><button type="button" role="radio" data-v="SHA-1">SHA-1</button></div><div class="opt-hint" id="hashAlgoNote">Standard choice</div></div>
+        <div class="opt"><span class="opt-label">Compare with</span><div class="seg" role="radiogroup" aria-label="Compare with" data-target="hashCompare"><button type="button" role="radio" data-v="none">Nothing</button><button type="button" role="radio" data-v="file">File</button><button type="button" role="radio" data-v="hash">Checksum</button></div><div class="opt-hint" id="hashCompareNote"></div></div>
+      </div>
+      <div id="hashFileWrap" class="hidden"><label for="hashFileB" style="margin-top:0">Second file</label><input id="hashFileB" type="file"></div>
+      <div id="hashExpectWrap" class="hidden"><label for="hashExpect" style="margin-top:0">Expected checksum</label><input id="hashExpect" type="text" class="mono" autocomplete="off" spellcheck="false" placeholder="Paste a SHA-1, SHA-256 or SHA-512 checksum"></div>
+      <div id="hashOut" class="panel hidden"></div>
     </div>
 
     <div id="aboutSection" class="hidden">
@@ -257,8 +331,31 @@
       <h3>Steganography</h3>
       <p>Hides a text message in the lowest bit of each colour channel and saves the result as PNG. The change is invisible to the eye, and a checksum detects damage. It is concealment, not encryption: anyone who knows the method can read the message. Use the Scrambler&rsquo;s Encrypt method if it must stay secret.</p>
 
+      <h3>Steganography: password protection</h3>
+      <p>With <em>Protection: Password</em>, the message is encrypted with AES-256-GCM using an Argon2id key before it is hidden, adding 44 bytes. Without the password, the message can&rsquo;t be read; extracting tells you it is protected. Embedding with no protection is concealment only.</p>
+
       <h3>Metadata</h3>
       <p>Shows the metadata found in JPEG, PNG and WebP files (camera details, dates, GPS location, software, author fields, XMP, IPTC, comments and thumbnails), highlighting anything that could identify you or where a photo was taken. Scrubbing decodes the visible pixels and writes a brand-new image, so no metadata from the original is copied. Any EXIF rotation is baked into the pixels, and the output is checked afterwards.</p>
+
+      <h3>Batch scrubbing</h3>
+      <p>On the Metadata tab you can select several images at once. Each one is checked, rewritten without metadata, verified, and all the clean copies are downloaded together as a single ZIP file.</p>
+
+      <h3>Redact</h3>
+      <ul>
+        <li>Drag over faces, licence plates, screens or text to hide them; works with a mouse or a finger. Undo and Clear all let you adjust before saving.</li>
+        <li><strong>Black box</strong> replaces the pixels completely and is the only safe choice for text and numbers.</li>
+        <li><strong>Pixelate</strong> and <strong>Blur</strong> look gentler, but small or predictable content (especially text) can sometimes be partially recovered from them.</li>
+        <li>The saved image is a fresh file, so the original&rsquo;s metadata is not copied either.</li>
+      </ul>
+
+      <h3>Bit Viewer</h3>
+      <p>Shows one bit of each pixel as black or white. Bit 7 shows the outline of the picture; bit 0 is usually fine noise. Hidden data written into bit 0 often shows up as static in areas that should be smooth, such as sky. The viewer also checks for PixelVeil&rsquo;s own hidden-text marker and tells you whether it is password-protected. It can&rsquo;t prove an image contains nothing, since other tools hide data differently.</p>
+
+      <h3>Checksum</h3>
+      <p>Computes a file&rsquo;s SHA-256 (or SHA-512 / SHA-1) fingerprint. Identical fingerprints mean identical files, so you can confirm a revealed file matches the original or a download matches its published checksum. A pasted checksum&rsquo;s algorithm is detected from its length. The whole file is read into memory, so very large files may be slow.</p>
+
+      <h3>Password strength</h3>
+      <p>When you set a password, the meter gives a rough estimate of how hard it is to guess, based on its length, the kinds of characters used, and common patterns such as dictionary passwords, years, keyboard runs and &ldquo;Word123&rdquo;. It is a guide, not a guarantee. A passphrase of four or more random words is both strong and memorable.</p>
 
       <h3>Fun</h3>
       <p>Sorts every pixel by brightness, hue or a colour channel so you can see an image&rsquo;s palette. It doesn&rsquo;t hide or extract anything and can&rsquo;t be undone.</p>
@@ -680,8 +777,10 @@ const TINY_JXL = '/woAELASCAgQADwASxiLFcJJ5tkB9iaLWPgD';   // 1x1 JPEG XL, used 
 const MIME  = { png:'image/png', webp:'image/webp', jxl:'image/jxl' };
 const LABEL = { png:'PNG', webp:'WebP', jxl:'JPEG XL' };
 const NAME_MIME = { png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', webp:'image/webp', gif:'image/gif', avif:'image/avif', jxl:'image/jxl', bmp:'image/bmp' };
-const TOOL_NAMES = { scrambler:'Scrambler', stego:'Steganography', scrub:'Metadata', sort:'Fun', about:'About' };
-const TOOL_HINTS = { scrambler:'Hide an image behind a password.', stego:'Hide a text message inside an image.', scrub:'View and remove photo metadata.', sort:'Rearrange pixels by colour.', about:'' };
+const TOOL_NAMES = { scrambler:'Scrambler', stego:'Steganography', scrub:'Metadata', redact:'Redact', bits:'Bit Viewer', hash:'Checksum', sort:'Fun', about:'About' };
+const TOOL_HINTS = { scrambler:'Hide an image behind a password.', stego:'Hide a text message inside an image.', scrub:'View and remove photo metadata, one image or many.', redact:'Black out, pixelate or blur parts of an image.', bits:'Look for hidden data in an image\u2019s bit planes.', hash:'Fingerprint a file and check it matches.', sort:'Rearrange pixels by colour.', about:'' };
+let batchFiles = [], redactSrc = null, redactOut = null, redactImg = null, redactFor = null, redactBoxes = [];
+let COMMON_PW = null;
 let tool = 'scrambler';
 let stegoDims = null, stegoDimsFile = null, metaShownFor = null;
 // The Scrambler tool's three dropdowns map onto the original internal modes: hide / reveal / recover.
@@ -707,9 +806,9 @@ const METHOD_NOTE = { encrypt:'Strong \u00B7 AES-256 encryption', scramble:'Weak
 
 function updateUi() {
   syncMode();
-  const method = $('method').value, hide = mode === 'hide', reveal = mode === 'reveal', recover = mode === 'recover', sort = mode === 'sort', scrub = mode === 'scrub', stego = mode === 'stego';
+  const method = $('method').value, hide = mode === 'hide', reveal = mode === 'reveal', recover = mode === 'recover', sort = mode === 'sort', scrub = mode === 'scrub', stego = mode === 'stego', redact = mode === 'redact', bits = mode === 'bits', hash = mode === 'hash';
   const enc = method === 'encrypt';
-  [['tabScrambler','scrambler'],['tabStego','stego'],['tabScrub','scrub'],['tabSort','sort'],['tabAbout','about']].forEach(([id, t]) => $(id).classList.toggle('on', tool === t));
+  [['tabScrambler','scrambler'],['tabStego','stego'],['tabScrub','scrub'],['tabRedact','redact'],['tabBits','bits'],['tabHash','hash'],['tabSort','sort'],['tabAbout','about']].forEach(([id, t]) => $(id).classList.toggle('on', tool === t));
   $('currentTool').textContent = TOOL_NAMES[tool];
   const about = tool === 'about', inReveal = $('pvMode').value === 'reveal';
   $('toolHint').textContent = TOOL_HINTS[tool]; $('toolHint').classList.toggle('hidden', about);
@@ -719,7 +818,7 @@ function updateUi() {
   $('recoveryNote').textContent = !inReveal ? 'Reveal mode only' : ($('pvRecovery').value === 'yes' ? 'Forgot the password' : 'Know the password');
   $('aboutSection').classList.toggle('hidden', !about);
   ['drop', 'fileName'].forEach(id => $(id).classList.toggle('hidden', about));
-  if (about) $('detectInfo').classList.add('hidden');
+  if (tool !== 'scrambler') $('detectInfo').classList.add('hidden');
 
   $('methodWrap').classList.toggle('hidden', tool !== 'scrambler');
   $('pwSection').classList.toggle('hidden', !(hide || reveal));
@@ -727,14 +826,21 @@ function updateUi() {
   $('sortSection').classList.toggle('hidden', !sort);
   $('scrubSection').classList.toggle('hidden', !scrub);
   if (!scrub || !imageFile) $('metaPanel').classList.add('hidden');
-  else if (metaShownFor !== imageFile) showMetadata(imageFile);
+  else if (metaShownFor !== metaKey()) showMetaFor();
   else $('metaPanel').classList.remove('hidden');
   $('stegoSection').classList.toggle('hidden', !stego);
+  $('redactSection').classList.toggle('hidden', !redact);
+  $('bitsSection').classList.toggle('hidden', !bits);
+  $('hashSection').classList.toggle('hidden', !hash);
+  if (redact && imageFile && redactFor !== imageFile) loadRedact(imageFile);
+  if (!bits) $('bitsReport').classList.add('hidden');
+  if (!hash) $('hashOut').classList.add('hidden');
+  updateStegoUi(); updateHashUi(); updateRedactUi(); updateMeters();
   $('confirmWrap').classList.toggle('hidden', !hide);
   $('genWrap').classList.toggle('hidden', !hide);
   if (!hide) { $('genPanel').classList.add('hidden'); $('genToggle').textContent = 'Generate a random password instead \u25BE'; }
   // output format: needed whenever the result is an image we encode ourselves
-  const needsFmt = hide || (reveal && !enc) || sort || scrub || (recover && (method === 'scramble' || $('tryBoth').checked));
+  const needsFmt = hide || (reveal && !enc) || sort || scrub || redact || (recover && (method === 'scramble' || $('tryBoth').checked));
   $('fmtWrap').classList.toggle('hidden', !needsFmt);
   $('methodNote').textContent = tool === 'scrambler' ? METHOD_NOTE[method] : '';
 
@@ -745,10 +851,17 @@ function updateUi() {
   else if (sort) $('run').textContent = 'Sort pixels';
   else if (scrub) $('run').textContent = 'Scrub Metadata';
   else if (stego) $('run').textContent = $('stegoAction').value === 'embed' ? 'Embed text' : 'Extract text';
+  else if (redact) $('run').textContent = 'Save redacted image';
+  else if (bits) $('run').textContent = 'Show bit plane';
+  else if (hash) $('run').textContent = 'Compute checksum';
+
 
   $('dropText').textContent = (hide && enc) ? 'Drop an image (or any file) here, or click to choose one'
-                                            : 'Drop an image here, or click to choose one';
-  $('file').accept = (hide && enc) ? '' : 'image/*,.jxl';
+                            : hash ? 'Drop any file here, or click to choose one'
+                            : scrub ? 'Drop one or more images here, or click to choose'
+                            : 'Drop an image here, or click to choose one';
+  $('file').accept = ((hide && enc) || hash) ? '' : 'image/*,.jxl';
+  $('file').multiple = scrub;
   $('result').classList.add('hidden'); status('');
   $('recoverResults').classList.add('hidden'); $('recoverResults').innerHTML = '';
   $('recoverProgressWrap').classList.add('hidden');
@@ -789,17 +902,26 @@ $('sortDir').onchange = $('sortPerRow').onchange = $('scrubAlpha').onchange = pa
 
 // ---- Passwords never carry over between tools or between Hide/Reveal ----
 function clearSecrets() {
+  $('stegoPw').value = ''; $('stegoPw2').value = ''; $('stegoOutput').value = '';
   $('pw').value = ''; $('pw2').value = '';
   $('genPreview').textContent = ''; $('genResult').classList.add('hidden');
   $('customPw').value = ''; $('dictFile').value = '';
   updateDictSummary();
 }
-function switchTool(t) { if (t !== tool) clearSecrets(); tool = t; updateUi(); }
+function switchTool(t) {
+  if (t !== tool) clearSecrets();
+  if (t !== 'scrub' && batchFiles.length > 1) { batchFiles = []; renderFileChip(imageFile); }
+  tool = t; updateUi();
+  if (t === 'scrambler' && imageFile) detectOnLoad(imageFile);
+}
 $('tabScrambler').onclick = () => switchTool('scrambler');
 $('tabStego').onclick = () => switchTool('stego');
 $('tabScrub').onclick = () => switchTool('scrub');
 $('tabSort').onclick = () => switchTool('sort');
 $('tabAbout').onclick = () => switchTool('about');
+$('tabRedact').onclick = () => switchTool('redact');
+$('tabBits').onclick = () => switchTool('bits');
+$('tabHash').onclick = () => switchTool('hash');
 $('pvMode').onchange = () => { clearSecrets(); updateUi(); };
 $('pvRecovery').onchange = updateUi;
 
@@ -824,10 +946,7 @@ document.addEventListener('keydown', e => {
 });
 
 $('stegoAction').onchange = () => {
-  const extract = $('stegoAction').value === 'extract';
-  $('stegoEmbedWrap').classList.toggle('hidden', extract);
-  $('stegoExtractWrap').classList.toggle('hidden', !extract);
-  $('stegoOutput').value = '';
+  $('stegoPw').value = ''; $('stegoPw2').value = ''; $('stegoOutput').value = '';
   updateUi();
 };
 $('method').onchange = updateUi;
@@ -838,7 +957,10 @@ function refresh() {
   const needsPw = mode === 'hide' || mode === 'reveal';
   $('run').disabled = !(imageFile && (!needsPw || $('pw').value));
   $('recoverRun').disabled = !imageFile || recovering;
-  if (mode === 'stego' && $('stegoAction').value === 'embed') $('run').disabled = !(imageFile && $('stegoText').value.length);
+  if (mode === 'stego' && $('stegoAction').value === 'embed') $('run').disabled = !(imageFile && $('stegoText').value.length && (!$('stegoProtect').checked || $('stegoPw').value));
+  if (mode === 'scrub') $('run').textContent = batchFiles.length > 1 ? `Scrub ${batchFiles.length} images` : 'Scrub Metadata';
+  if (mode === 'redact') $('run').disabled = !(imageFile && redactBoxes.length);
+  if (mode === 'hash') { const c = $('hashCompare').value; $('run').disabled = !(imageFile && (c !== 'file' || $('hashFileB').files.length) && (c !== 'hash' || $('hashExpect').value.trim())); }
   if (mode === 'stego' && imageFile) updateStegoCapacity();
 }
 
@@ -846,8 +968,14 @@ const drop = $('drop'), fileInput = $('file');
 drop.onclick = () => fileInput.click();
 drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
 drop.ondragleave = () => drop.classList.remove('over');
-drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); pick(e.dataTransfer.files[0]); };
-fileInput.onchange = () => pick(fileInput.files[0]);
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); pickFiles(e.dataTransfer.files); };
+fileInput.onchange = () => pickFiles(fileInput.files);
+function pickFiles(list) {
+  const arr = [...(list || [])];
+  if (!arr.length) return;
+  batchFiles = (mode === 'scrub' && arr.length > 1) ? arr : [];
+  pick(arr[0]);
+}
 let chipUrl = null;
 function fmtBytes(n) { return n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
 function renderFileChip(f) {
@@ -864,6 +992,11 @@ function renderFileChip(f) {
   const info = document.createElement('div');
   const nm = document.createElement('div'); nm.className = 'fc-name'; nm.textContent = '\u2713 ' + f.name;
   const sz = document.createElement('div'); sz.className = 'fc-size'; sz.textContent = fmtBytes(f.size) + ' \u00B7 selected';
+  if (batchFiles.length > 1 && f === batchFiles[0]) {
+    nm.textContent = `\u2713 ${batchFiles.length} images selected`;
+    sz.textContent = fmtBytes(batchFiles.reduce((a, b) => a + b.size, 0)) + ' total \u00B7 ' + batchFiles.slice(0, 3).map(x => x.name).join(', ') + (batchFiles.length > 3 ? '\u2026' : '');
+    chip.title = batchFiles.map(x => x.name).join('\n');
+  }
   info.append(nm, sz);
   const clr = document.createElement('button'); clr.type = 'button'; clr.className = 'fc-clear'; clr.textContent = '\u2715';
   clr.title = 'Remove file'; clr.setAttribute('aria-label', 'Remove selected file');
@@ -871,18 +1004,21 @@ function renderFileChip(f) {
   chip.append(info, clr); box.appendChild(chip);
 }
 function clearFile() {
-  imageFile = null; metaShownFor = null; $('file').value = ''; renderFileChip(null);
+  imageFile = null; metaShownFor = null; batchFiles = []; $('file').value = ''; renderFileChip(null); resetRedact();
+  $('bitsReport').classList.add('hidden'); $('hashOut').classList.add('hidden');
   $('detectInfo').classList.add('hidden'); $('metaPanel').classList.add('hidden'); $('metaPanel').innerHTML = '';
   $('result').classList.add('hidden'); status(''); refresh();
 }
 function pick(f) {
   if (!f) return;
   imageFile = f; renderFileChip(f); refresh();
-  if (mode === 'scrub') showMetadata(f);
+  if (mode === 'scrub') showMetaFor();
+  if (mode === 'redact') loadRedact(f);
+  $('bitsReport').classList.add('hidden'); $('hashOut').classList.add('hidden');
   $('detectInfo').classList.add('hidden');
-  detectOnLoad(f);
+  if (tool === 'scrambler') detectOnLoad(f);
 }
-$('pw').oninput = refresh;
+$('pw').oninput = () => { refresh(); updateMeters(); };
 $('stegoText').oninput = refresh;
 
 $('genToggle').onclick = () => {
@@ -922,6 +1058,7 @@ async function detectOnLoad(file) {
     const score = smoothnessScore(data, c.width, c.height);
     const { label } = classifyScrambled(score);
     $('detectInfo').textContent = `${label} (score ${score.toFixed(2)}; 0 = smooth photo, 1 = fully random).`;
+    if (tool !== 'scrambler') return;
     $('detectInfo').classList.remove('hidden');
   } catch (e) { /* not decodable here (e.g. non-native .jxl, or not an image) — say nothing */ }
 }
@@ -1333,11 +1470,7 @@ function readMetadata(bytes) {
 // ==== IMGSTEGO BEGIN (pure) ====
 // Packet: "PVST" | version(1) | length(uint32 BE) | CRC-32(uint32 BE) | UTF-8 text,
 // written MSB-first into the lowest bit of R, G, B of each pixel in row-major order.
-function crc32(bytes) {
-  let c = 0xffffffff;
-  for (const b of bytes) { c ^= b; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ ((c & 1) ? 0xedb88320 : 0); }
-  return (c ^ 0xffffffff) >>> 0;
-}
+// (uses the table-driven crc32() defined with the PNG encoder above)
 function stegoCapacity(pixelCount) { return Math.max(0, Math.floor(pixelCount * 3 / 8) - 13); }
 function stegoPacket(text) {
   const body = new TextEncoder().encode(text), out = new Uint8Array(13 + body.length), dv = new DataView(out.buffer);
@@ -1370,10 +1503,173 @@ function extractStego(rgba) {
 }
 // ==== IMGSTEGO END ====
 
+// ==== TOOLS BEGIN (pure; tested in Node) ====
+// --- Steganography packet: "PVST" | version | length(u32 BE) | CRC-32(u32 BE) | body.  v1 = UTF-8 text, v2 = salt|nonce|AES-GCM ciphertext.
+const STEGO_OVERHEAD_ENC = 16 + 12 + 16;
+function stegoPacketBytes(ver, body) {
+  const out = new Uint8Array(13 + body.length), dv = new DataView(out.buffer);
+  out.set([80, 86, 83, 84, ver], 0); dv.setUint32(5, body.length, false); dv.setUint32(9, crc32(body), false); out.set(body, 13);
+  return out;
+}
+function embedStegoPacket(rgba, packet) {
+  const capBits = (rgba.length / 4) * 3;
+  if (packet.length * 8 > capBits) throw new Error(`Message is too large: this image can hold ${stegoCapacity(rgba.length / 4).toLocaleString()} bytes including any password overhead.`);
+  const out = new Uint8ClampedArray(rgba); let bit = 0;
+  for (const byte of packet) for (let b = 7; b >= 0; b--, bit++) {
+    const i = Math.floor(bit / 3) * 4 + (bit % 3);
+    out[i] = (out[i] & 254) | ((byte >> b) & 1);
+  }
+  return out;
+}
+function readStego(rgba) {
+  const read = n => { const out = new Uint8Array(n);
+    for (let bit = 0; bit < n * 8; bit++) { const i = Math.floor(bit / 3) * 4 + (bit % 3); out[bit >> 3] |= (rgba[i] & 1) << (7 - (bit & 7)); }
+    return out; };
+  if (rgba.length / 4 * 3 < 13 * 8) throw new Error('This image is too small to contain a hidden message.');
+  const head = read(13), ver = head[4];
+  if (head[0] !== 80 || head[1] !== 86 || head[2] !== 83 || head[3] !== 84 || (ver !== 1 && ver !== 2))
+    throw new Error('No PixelVeil hidden text was found in this image.');
+  const dv = new DataView(head.buffer), len = dv.getUint32(5, false), expected = dv.getUint32(9, false);
+  if (len > stegoCapacity(rgba.length / 4)) throw new Error('The hidden-message header is damaged, or the image was altered.');
+  const body = read(13 + len).slice(13);
+  if (crc32(body) !== expected) throw new Error('The hidden message failed its integrity check. The image may have been resized, edited or recompressed.');
+  return { ver, body };
+}
+const STEGO_AAD = new TextEncoder().encode('PVST2');
+async function sealStegoText(text, password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), nonce = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveEncKey(password, salt, 'encrypt');
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce, additionalData: STEGO_AAD }, key, new TextEncoder().encode(text)));
+  const out = new Uint8Array(28 + ct.length); out.set(salt, 0); out.set(nonce, 16); out.set(ct, 28);
+  return out;
+}
+async function openStegoText(body, password) {
+  if (body.length < STEGO_OVERHEAD_ENC) throw new Error('The protected message is damaged.');
+  const key = await deriveEncKey(password, body.slice(0, 16), 'decrypt');
+  let pt;
+  try { pt = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: body.slice(16, 28), additionalData: STEGO_AAD }, key, body.slice(28))); }
+  catch (e) { throw new Error('Wrong password, or the image was altered.'); }
+  return new TextDecoder('utf-8', { fatal: true }).decode(pt);
+}
+
+// --- Password strength (rough guide) ---
+function passwordStrength(pw, common) {
+  if (!pw) return null;
+  const lower = pw.toLowerCase();
+  const unleet = lower.replace(/[@4]/g, 'a').replace(/0/g, 'o').replace(/3/g, 'e').replace(/[1!|]/g, 'i').replace(/[$5]/g, 's').replace(/7/g, 't');
+  let pool = 0;
+  if (/[a-z]/.test(pw)) pool += 26;
+  if (/[A-Z]/.test(pw)) pool += 26;
+  if (/[0-9]/.test(pw)) pool += 10;
+  if (/[^A-Za-z0-9\u0080-\uffff]/.test(pw)) pool += 33;
+  if (/[\u0080-\uffff]/.test(pw)) pool += 60;
+  const cp = [...pw].map(c => c.codePointAt(0));
+  let eff = 0;
+  for (let i = 0; i < cp.length; i++) {
+    const repeat = i > 0 && cp[i] === cp[i - 1];
+    const seq = i > 1 && Math.abs(cp[i] - cp[i - 1]) === 1 && cp[i] - cp[i - 1] === cp[i - 1] - cp[i - 2];
+    eff += (repeat || seq) ? 0.25 : 1;
+  }
+  let bits = eff * Math.log2(Math.max(pool, 2));
+  const tips = [];
+  const set = common instanceof Set ? common : new Set((common || []).map(x => String(x).toLowerCase()));
+  const stripped = unleet.replace(/[\d!?#@$%^&*._-]+$/, '');
+  if (set.has(lower) || set.has(unleet) || (stripped.length >= 4 && set.has(stripped))) { bits = Math.min(bits, 10); tips.push('This is a very common password'); }
+  else { for (const w of set) if (w.length >= 5 && (lower.includes(w) || unleet.includes(w))) { bits -= 15; tips.push('Contains a common password'); break; } }
+  if (/(19|20)\d\d/.test(pw)) { bits -= 5; tips.push('Avoid years and dates'); }
+  if (/qwert|asdf|zxcv|1234|abcd|wasd/i.test(pw)) { bits -= 10; tips.push('Avoid keyboard patterns'); }
+  if (/^[A-Za-z][a-z]+[0-9!@#$%?]{1,4}$/.test(pw)) { bits -= 10; tips.push('"Word + number" is a very common pattern'); }
+  if (pw.length < 12) tips.push('Use 12 or more characters');
+  bits = Math.max(1, Math.round(bits));
+  const score = bits < 28 ? 0 : bits < 36 ? 1 : bits < 50 ? 2 : bits < 70 ? 3 : 4;
+  const label = ['Very weak', 'Weak', 'Fair', 'Strong', 'Very strong'][score];
+  return { bits, score, label, tip: tips[0] || (score < 3 ? 'Try a passphrase of 4+ random words' : '') };
+}
+
+// --- Redaction effects, applied in place to a rectangle of an RGBA buffer ---
+function redactRegion(data, W, H, box) {
+  const x0 = Math.max(0, Math.floor(box.x)), y0 = Math.max(0, Math.floor(box.y));
+  const x1 = Math.min(W, Math.ceil(box.x + box.w)), y1 = Math.min(H, Math.ceil(box.y + box.h));
+  const bw = x1 - x0, bh = y1 - y0;
+  if (bw <= 0 || bh <= 0) return;
+  if (box.style === 'black') {
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = (y * W + x) * 4; data[i] = data[i + 1] = data[i + 2] = 0; data[i + 3] = 255; }
+    return;
+  }
+  if (box.style === 'pixelate') {
+    const blk = Math.max(6, Math.round(Math.max(bw, bh) / 10));
+    for (let by = y0; by < y1; by += blk) for (let bx = x0; bx < x1; bx += blk) {
+      const ex = Math.min(x1, bx + blk), ey = Math.min(y1, by + blk); let r = 0, g = 0, b = 0, n = 0;
+      for (let y = by; y < ey; y++) for (let x = bx; x < ex; x++) { const i = (y * W + x) * 4; r += data[i]; g += data[i + 1]; b += data[i + 2]; n++; }
+      r = Math.round(r / n); g = Math.round(g / n); b = Math.round(b / n);
+      for (let y = by; y < ey; y++) for (let x = bx; x < ex; x++) { const i = (y * W + x) * 4; data[i] = r; data[i + 1] = g; data[i + 2] = b; data[i + 3] = 255; }
+    }
+    return;
+  }
+  // blur: three passes of a separable box blur (approximately Gaussian), confined to the box
+  const rad = Math.max(3, Math.round(Math.min(bw, bh) / 8));
+  const buf = new Float32Array(bw * bh * 3), tmp = new Float32Array(Math.max(bw, bh));
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) { const i = ((y0 + y) * W + x0 + x) * 4, j = (y * bw + x) * 3; buf[j] = data[i]; buf[j + 1] = data[i + 1]; buf[j + 2] = data[i + 2]; }
+  const pass = (len, count, idx) => {
+    for (let line = 0; line < count; line++) for (let c = 0; c < 3; c++) {
+      let sum = 0;
+      for (let k = -rad; k <= rad; k++) sum += buf[idx(line, Math.min(len - 1, Math.max(0, k))) + c];
+      for (let p = 0; p < len; p++) {
+        tmp[p] = sum / (2 * rad + 1);
+        sum += buf[idx(line, Math.min(len - 1, p + rad + 1)) + c] - buf[idx(line, Math.max(0, p - rad)) + c];
+      }
+      for (let p = 0; p < len; p++) buf[idx(line, p) + c] = tmp[p];
+    }
+  };
+  for (let it = 0; it < 3; it++) {
+    pass(bw, bh, (line, p) => (line * bw + p) * 3);
+    pass(bh, bw, (line, p) => (p * bw + line) * 3);
+  }
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) { const i = ((y0 + y) * W + x0 + x) * 4, j = (y * bw + x) * 3; data[i] = buf[j]; data[i + 1] = buf[j + 1]; data[i + 2] = buf[j + 2]; data[i + 3] = 255; }
+}
+
+// --- Bit-plane view ---
+function bitPlane(rgba, channel, bit) {
+  const out = new Uint8ClampedArray(rgba.length), chans = channel === 'rgb' ? [0, 1, 2] : [{ r: 0, g: 1, b: 2 }[channel]];
+  const ones = [0, 0, 0];
+  for (let i = 0; i < rgba.length; i += 4) {
+    for (let c = 0; c < 3; c++) { const v = (rgba[i + c] >> bit) & 1; ones[c] += v; if (channel === 'rgb') out[i + c] = v * 255; }
+    if (channel !== 'rgb') { const v = ((rgba[i + chans[0]] >> bit) & 1) * 255; out[i] = out[i + 1] = out[i + 2] = v; }
+    out[i + 3] = 255;
+  }
+  const n = rgba.length / 4;
+  return { out, ratio: ones.map(o => o / n) };
+}
+
+// --- Minimal ZIP writer (stored, no compression; images are already compressed) ---
+function crc32Fast(b) { return crc32(b); }
+function makeZipParts(files, when = new Date()) {
+  const enc = new TextEncoder(), parts = [], central = []; let offset = 0;
+  const dosTime = (when.getHours() << 11) | (when.getMinutes() << 5) | (when.getSeconds() >> 1);
+  const dosDate = ((Math.max(1980, when.getFullYear()) - 1980) << 9) | ((when.getMonth() + 1) << 5) | when.getDate();
+  for (const f of files) {
+    const name = enc.encode(f.name), crc = crc32Fast(f.bytes), n = f.bytes.length;
+    const lh = new Uint8Array(30 + name.length), v = new DataView(lh.buffer);
+    v.setUint32(0, 0x04034b50, true); v.setUint16(4, 20, true); v.setUint16(6, 0x0800, true); v.setUint16(8, 0, true);
+    v.setUint16(10, dosTime, true); v.setUint16(12, dosDate, true); v.setUint32(14, crc, true); v.setUint32(18, n, true); v.setUint32(22, n, true);
+    v.setUint16(26, name.length, true); v.setUint16(28, 0, true); lh.set(name, 30);
+    const ch = new Uint8Array(46 + name.length), c = new DataView(ch.buffer);
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+    c.setUint16(12, dosTime, true); c.setUint16(14, dosDate, true); c.setUint32(16, crc, true); c.setUint32(20, n, true); c.setUint32(24, n, true);
+    c.setUint16(28, name.length, true); c.setUint32(42, offset, true); ch.set(name, 46);
+    parts.push(lh, f.bytes); central.push(ch); offset += lh.length + n;
+  }
+  const cdSize = central.reduce((a, b) => a + b.length, 0);
+  const end = new Uint8Array(22), e = new DataView(end.buffer);
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cdSize, true); e.setUint32(16, offset, true);
+  return [...parts, ...central, end];
+}
+// ==== TOOLS END ====
+
 async function updateStegoCapacity() {
   try {
     if (stegoDimsFile !== imageFile) { const { w, h } = await loadImageData(imageFile); stegoDims = { w, h }; stegoDimsFile = imageFile; }
-    const cap = stegoCapacity(stegoDims.w * stegoDims.h), used = new TextEncoder().encode($('stegoText').value).length;
+    const cap = Math.max(0, stegoCapacity(stegoDims.w * stegoDims.h) - ($('stegoProtect').checked ? STEGO_OVERHEAD_ENC : 0)), used = new TextEncoder().encode($('stegoText').value).length;
     $('stegoCapacity').textContent = `Capacity: ${cap.toLocaleString()} bytes of text · message: ${used.toLocaleString()} bytes`;
     $('stegoCapacity').className = 'note' + (used > cap ? ' err' : '');
   } catch (e) { $('stegoCapacity').textContent = 'Capacity unavailable for this image.'; }
@@ -1443,17 +1739,274 @@ async function runStego() {
   status('Reading image…'); await tick();
   const { rgba, w, h } = await loadImageData(imageFile);
   if ($('stegoAction').value === 'extract') {
-    $('stegoOutput').value = extractStego(rgba);
-    status('Hidden text extracted.', 'ok'); return;
+    const { ver, body } = readStego(rgba);
+    if (ver === 1) { $('stegoOutput').value = new TextDecoder('utf-8', { fatal: true }).decode(body); status('Hidden text extracted (it was not password-protected).', 'ok'); return; }
+    const pw = $('stegoPw').value;
+    if (!pw) { $('stegoOutput').value = ''; throw new Error('This message is password-protected. Enter the password above and try again.'); }
+    status('Deriving key (Argon2id, this takes a moment)…'); await tick(30);
+    $('stegoOutput').value = await openStegoText(body, pw);
+    status('Protected message decrypted.', 'ok'); return;
   }
+  const prot = $('stegoProtect').checked, text = $('stegoText').value;
+  let packet;
+  if (prot) {
+    if ($('stegoPw').value !== $('stegoPw2').value) throw new Error('Passwords do not match.');
+    status('Deriving key and encrypting (Argon2id, this takes a moment)…'); await tick(30);
+    packet = stegoPacketBytes(2, await sealStegoText(text, $('stegoPw').value));
+  } else packet = stegoPacketBytes(1, new TextEncoder().encode(text));
   const flat = flattenAlpha(rgba);   // semi-transparent pixels can't hold LSB data reliably
-  const out = embedStego(rgba, $('stegoText').value);
+  const out = embedStegoPacket(rgba, packet);
   status('Encoding PNG…'); await tick();
   const { blob } = await encodeOutput(out, w, h, 'png');
   const url = URL.createObjectURL(blob);
-  showResult({ inUrl: URL.createObjectURL(imageFile), inCaption: 'Cover image', outUrl: url, outCaption: 'Contains hidden text',
+  showResult({ inUrl: URL.createObjectURL(imageFile), inCaption: 'Cover image', outUrl: url, outCaption: prot ? 'Contains protected text' : 'Contains hidden text',
     outIsImage: true, dlUrl: url, dlName: `${stem(imageFile.name)}.stego.png` });
   status('Done. Share the PNG file itself — resizing, editing or recompressing it destroys the hidden text.' + (flat ? ' Transparent areas were flattened onto white.' : ''), 'ok');
+}
+
+
+// ======================= v1.1 tools: UI glue =======================
+function metaKey() { return batchFiles.length > 1 ? batchFiles : imageFile; }
+function showMetaFor() { return batchFiles.length > 1 ? showBatchMetadata(batchFiles) : showMetadata(imageFile); }
+
+async function showBatchMetadata(files) {
+  metaShownFor = files;
+  const panel = $('metaPanel');
+  panel.innerHTML = '<div class="note">Reading metadata\u2026</div>'; panel.classList.remove('hidden');
+  const rows = [];
+  for (const f of files) {
+    let r; try { r = readMetadata(new Uint8Array(await f.arrayBuffer())); } catch (e) { r = { inspected: false, items: [] }; }
+    rows.push({ f, r });
+  }
+  if (files !== batchFiles || mode !== 'scrub') return;
+  const withMeta = rows.filter(x => x.r.items.length).length;
+  panel.innerHTML = '';
+  const h = document.createElement('h4'); h.textContent = `Metadata in ${files.length} files`;
+  const badge = document.createElement('span'); badge.className = 'meta-badge ' + (withMeta ? 'has' : 'none');
+  badge.textContent = withMeta ? `${withMeta} with metadata` : 'None found';
+  h.appendChild(badge); panel.appendChild(h);
+  const table = document.createElement('table');
+  for (const { f, r } of rows) {
+    const tr = document.createElement('tr'), a = document.createElement('td'), v = document.createElement('td');
+    const sens = r.items.filter(x => x.sensitive).length;
+    if (sens) tr.className = 'sensitive';
+    a.textContent = f.name;
+    v.textContent = !r.inspected ? 'Not inspected' : r.items.length ? `${r.items.length} item${r.items.length === 1 ? '' : 's'}${sens ? ` (${sens} sensitive${r.items.some(x => x.name === 'GPS location') ? ', incl. GPS' : ''})` : ''}` : 'None';
+    tr.append(a, v); table.appendChild(tr);
+  }
+  panel.appendChild(table);
+}
+
+function resolveFormatFor(f) {
+  const orig = formatOf(f); let fmt = $('fmt').value, lossy = false;
+  if (fmt === 'same') { if (orig) fmt = orig; else { fmt = 'png'; lossy = true; } }
+  return { fmt, lossy };
+}
+async function runBatchScrub() {
+  const files = batchFiles.slice(), out = [], used = new Set(), failed = [];
+  let verified = 0, lossy = 0;
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    status(`Scrubbing ${i + 1} of ${files.length}: ${f.name}\u2026`); await tick();
+    try {
+      const { rgba, w, h } = await loadImageData(f);
+      if (!$('scrubAlpha').checked) flattenAlpha(rgba);
+      const r = resolveFormatFor(f); if (r.lossy) lossy++;
+      const { blob, ext } = await encodeOutput(rgba, w, h, r.fmt);
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      const chk = readMetadata(bytes); if (chk.inspected && !chk.items.length) verified++;
+      let name = `${stem(f.name)}.clean.${ext}`, k = 2;
+      while (used.has(name.toLowerCase())) name = `${stem(f.name)}.clean-${k++}.${ext}`;
+      used.add(name.toLowerCase()); out.push({ name, bytes });
+    } catch (e) { failed.push(f.name); }
+  }
+  if (!out.length) throw new Error('None of the selected files could be read as images.');
+  status('Building ZIP\u2026'); await tick();
+  const zip = new Blob(makeZipParts(out), { type: 'application/zip' }), url = URL.createObjectURL(zip);
+  showResult({ inUrl: URL.createObjectURL(files[0]), inCaption: `Original (1 of ${files.length})`, outUrl: null, outCaption: 'Clean copies',
+    outIsImage: false, outInfo: `${out.length} clean image${out.length === 1 ? '' : 's'} in one ZIP file (${fmtBytes(zip.size)}).`, dlUrl: url, dlName: 'pixelveil-clean.zip' });
+  let msg = `Done. ${out.length} of ${files.length} images scrubbed; ${verified} verified metadata-free.`;
+  if (lossy) msg += ` ${lossy} lossy original${lossy === 1 ? ' was' : 's were'} saved as PNG.`;
+  if (failed.length) msg += ` Couldn't read: ${failed.join(', ')}.`;
+  status(msg, failed.length ? 'err' : 'ok');
+}
+
+// ---- Password meters ----
+function paintMeter(id, pw, show) {
+  const m = $(id), r = show ? passwordStrength(pw, COMMON_PW || (COMMON_PW = new Set(BUILTIN_PASSWORDS.map(x => String(x).toLowerCase())))) : null;
+  m.classList.toggle('hidden', !r);
+  if (!r) return;
+  const col = ['var(--bad)', 'var(--bad)', '#e0a030', 'var(--ok)', 'var(--ok)'][r.score];
+  m.querySelectorAll('.pw-bar i').forEach((el, i) => el.style.background = i <= r.score ? col : '');
+  $(id + 'Text').textContent = `${r.label} \u00B7 ~${r.bits} bits` + (r.tip ? ` \u00B7 ${r.tip}` : '');
+}
+function updateMeters() {
+  paintMeter('pwMeter', $('pw').value, mode === 'hide');
+  paintMeter('stegoMeter', $('stegoPw').value, mode === 'stego' && $('stegoAction').value === 'embed' && $('stegoProtect').checked);
+}
+
+// ---- Steganography (protection) ----
+function updateStegoUi() {
+  const embed = $('stegoAction').value === 'embed', prot = $('stegoProtect').checked;
+  $('stegoEmbedWrap').classList.toggle('hidden', !embed);
+  $('stegoExtractWrap').classList.toggle('hidden', embed);
+  $('stegoProtectWrap').classList.toggle('disabled', !embed);
+  $('stegoProtectWrap').querySelectorAll('button').forEach(b => b.disabled = !embed);
+  $('stegoActionNote').textContent = embed ? 'Saves as PNG \u00B7 don\u2019t resize or recompress' : 'Choose a PNG made with Embed text';
+  $('stegoProtectNote').textContent = !embed ? 'Detected automatically' : prot ? 'AES-256 encrypted' : 'Hidden, not encrypted';
+  $('stegoPwWrap').classList.toggle('hidden', embed && !prot);
+  $('stegoPw2Wrap').classList.toggle('hidden', !embed);
+  $('stegoPwLabel').textContent = embed ? 'Password' : 'Password (only if the message is protected)';
+}
+$('stegoProtect').onchange = () => { updateStegoUi(); updateMeters(); refresh(); };
+$('stegoPw').oninput = () => { updateMeters(); refresh(); };
+
+// ---- Checksum ----
+function updateHashUi() {
+  const c = $('hashCompare').value;
+  $('hashFileWrap').classList.toggle('hidden', c !== 'file');
+  $('hashExpectWrap').classList.toggle('hidden', c !== 'hash');
+  $('hashAlgoNote').textContent = { 'SHA-256': 'Standard choice', 'SHA-512': 'Longer fingerprint', 'SHA-1': 'Legacy \u00B7 only for matching old checksums' }[$('hashAlgo').value];
+  $('hashCompareNote').textContent = { none: 'Just show the fingerprint', file: 'Are two files identical?', hash: 'Does it match a published value?' }[c];
+  const auto = c === 'hash' && ({ 40: 1, 64: 1, 128: 1 })[normHex($('hashExpect').value).length];
+  if (auto) $('hashAlgoNote').textContent = 'Set automatically from the pasted checksum';
+}
+function normHex(v) { return v.trim().toLowerCase().replace(/^(sha-?(1|256|512)\s*[:=]?\s*)/, '').replace(/[\s:]/g, ''); }
+async function digestHex(algo, file) {
+  const buf = await crypto.subtle.digest(algo, await file.arrayBuffer());
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+$('hashCompare').onchange = () => { updateHashUi(); $('hashOut').classList.add('hidden'); refresh(); };
+$('hashAlgo').onchange = () => { updateHashUi(); $('hashOut').classList.add('hidden'); };
+$('hashFileB').onchange = refresh;
+$('hashExpect').oninput = () => { updateHashUi(); refresh(); };
+function hashRow(table, label, value, copy) {
+  const tr = document.createElement('tr'), a = document.createElement('td'), v = document.createElement('td');
+  a.textContent = label;
+  const span = document.createElement('div'); span.className = copy ? 'mono' : ''; span.textContent = value; v.appendChild(span);
+  if (copy) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'linklike'; b.textContent = 'Copy';
+    b.onclick = async () => { try { await navigator.clipboard.writeText(value); b.textContent = 'Copied!'; } catch (e) { b.textContent = 'Select and copy manually'; } setTimeout(() => b.textContent = 'Copy', 1500); };
+    v.appendChild(b);
+  }
+  tr.append(a, v); table.appendChild(tr);
+}
+async function runHash() {
+  const c = $('hashCompare').value; let algo = $('hashAlgo').value, expected = '';
+  if (c === 'hash') {
+    expected = normHex($('hashExpect').value);
+    if (!/^[0-9a-f]+$/.test(expected)) throw new Error('The expected checksum should only contain the characters 0\u20139 and a\u2013f.');
+    const byLen = { 40: 'SHA-1', 64: 'SHA-256', 128: 'SHA-512' }[expected.length];
+    if (!byLen) throw new Error(`That checksum is ${expected.length} characters long; SHA-1, SHA-256 and SHA-512 are 40, 64 and 128.`);
+    algo = byLen;
+  }
+  status(`Computing ${algo} of ${imageFile.name}\u2026`); await tick(20);
+  const a = await digestHex(algo, imageFile);
+  let b = null, fB = null;
+  if (c === 'file') { fB = $('hashFileB').files[0]; status(`Computing ${algo} of ${fB.name}\u2026`); await tick(20); b = await digestHex(algo, fB); }
+  const panel = $('hashOut'); panel.innerHTML = '';
+  const h = document.createElement('h4'); h.textContent = algo;
+  let match = null;
+  if (c === 'file') match = a === b; else if (c === 'hash') match = a === expected;
+  if (match !== null) { const bd = document.createElement('span'); bd.className = 'meta-badge ' + (match ? 'none' : 'has'); bd.textContent = match ? 'Match' : 'No match'; h.appendChild(bd); }
+  panel.appendChild(h);
+  const t = document.createElement('table');
+  hashRow(t, imageFile.name + ` (${fmtBytes(imageFile.size)})`, a, true);
+  if (c === 'file') hashRow(t, fB.name + ` (${fmtBytes(fB.size)})`, b, true);
+  if (c === 'hash') hashRow(t, 'Expected', expected, false);
+  panel.appendChild(t); panel.classList.remove('hidden');
+  status(match === null ? 'Done.' : match ? (c === 'file' ? 'The two files are identical.' : 'The file matches the expected checksum.') :
+    (c === 'file' ? 'The files are different.' : 'The file does NOT match the expected checksum.'), match === false ? 'err' : 'ok');
+}
+
+// ---- Bit Viewer ----
+async function runBits() {
+  status('Reading image\u2026'); await tick();
+  const { rgba, w, h } = await loadImageData(imageFile);
+  const ch = $('bitChannel').value, bit = Number($('bitPlane').value);
+  const { out, ratio } = bitPlane(rgba, ch, bit);
+  status('Encoding PNG\u2026'); await tick();
+  const { blob } = await encodeOutput(out, w, h, 'png'), url = URL.createObjectURL(blob);
+  const chName = { rgb: 'all channels', r: 'red', g: 'green', b: 'blue' }[ch];
+  showResult({ inUrl: URL.createObjectURL(imageFile), inCaption: 'Original', outUrl: url, outCaption: `Bit ${bit}, ${chName}`, outIsImage: true, dlUrl: url, dlName: `${stem(imageFile.name)}.bit${bit}-${ch}.png` });
+  let found = null; try { found = readStego(rgba).ver; } catch (e) {}
+  const panel = $('bitsReport'); panel.innerHTML = '';
+  const hd = document.createElement('h4'); hd.textContent = 'PixelVeil hidden text';
+  const bd = document.createElement('span'); bd.className = 'meta-badge ' + (found ? 'has' : 'none');
+  bd.textContent = found === 2 ? 'Found \u00B7 password-protected' : found === 1 ? 'Found \u00B7 not protected' : 'Not found';
+  hd.appendChild(bd); panel.appendChild(hd);
+  const t = document.createElement('table');
+  hashRow(t, `Share of 1s in bit ${bit}`, `Red ${(ratio[0] * 100).toFixed(1)}% \u00B7 Green ${(ratio[1] * 100).toFixed(1)}% \u00B7 Blue ${(ratio[2] * 100).toFixed(1)}%`, false);
+  panel.appendChild(t);
+  const n = document.createElement('div'); n.className = 'note'; n.style.marginTop = '8px';
+  n.textContent = found ? 'Open the Steganography tab and choose Extract text to read it.' : 'Static in smooth areas of bit 0 can hint at hidden data from other tools.';
+  panel.appendChild(n); panel.classList.remove('hidden');
+  status('Done.', 'ok');
+}
+
+// ---- Redact ----
+const REDACT_NOTES = { black: 'Irreversible \u00B7 best for text and numbers', pixelate: 'Good for faces \u00B7 not for text', blur: 'Softest \u00B7 not for text' };
+function updateRedactUi() {
+  $('redactNote').textContent = REDACT_NOTES[$('redactStyle').value];
+  const n = redactBoxes.length;
+  $('redactUndo').disabled = !n; $('redactClear').disabled = !n;
+  $('redactStage').classList.toggle('hidden', !redactSrc);
+  $('redactCount').textContent = !redactSrc ? 'Choose an image, then drag over areas to hide.' : n ? `${n} area${n === 1 ? '' : 's'} marked \u00B7 new boxes use the selected effect` : 'Drag over the image to mark areas.';
+}
+function resetRedact() { redactSrc = redactOut = redactImg = redactFor = null; redactBoxes = []; if ($('redactSection')) updateRedactUi(); }
+async function loadRedact(f) {
+  redactFor = f; redactBoxes = [];
+  try {
+    const { rgba, w, h } = await loadImageData(f);
+    if (redactFor !== f) return;
+    redactSrc = { rgba: new Uint8ClampedArray(rgba), w, h };
+    redactOut = new Uint8ClampedArray(rgba); redactImg = new ImageData(redactOut, w, h);
+    const cv = $('redactCanvas'); cv.width = w; cv.height = h;
+    cv.getContext('2d').putImageData(redactImg, 0, 0);
+  } catch (e) { redactSrc = null; status(e.message || 'Could not read that image.', 'err'); }
+  updateRedactUi(); refresh();
+}
+function redactRepaint(box) {
+  const ctx = $('redactCanvas').getContext('2d');
+  if (box) { const x = Math.floor(box.x), y = Math.floor(box.y); ctx.putImageData(redactImg, 0, 0, x, y, Math.ceil(box.x + box.w) - x, Math.ceil(box.y + box.h) - y); }
+  else ctx.putImageData(redactImg, 0, 0);
+}
+function redactRebuild() { redactOut.set(redactSrc.rgba); for (const b of redactBoxes) redactRegion(redactOut, redactSrc.w, redactSrc.h, b); redactRepaint(null); }
+(() => {
+  const cv = $('redactCanvas'), band = $('redactBand'), stage = $('redactStage'); let start = null;
+  const toImg = e => { const r = cv.getBoundingClientRect(); return { x: Math.min(cv.width, Math.max(0, (e.clientX - r.left) * cv.width / r.width)), y: Math.min(cv.height, Math.max(0, (e.clientY - r.top) * cv.height / r.height)) }; };
+  const showBand = (a, b) => {
+    const r = cv.getBoundingClientRect(), sr = stage.getBoundingClientRect(), k = r.width / cv.width;
+    band.style.left = (r.left - sr.left + Math.min(a.x, b.x) * k) + 'px'; band.style.top = (r.top - sr.top + Math.min(a.y, b.y) * k) + 'px';
+    band.style.width = Math.abs(b.x - a.x) * k + 'px'; band.style.height = Math.abs(b.y - a.y) * k + 'px';
+  };
+  cv.addEventListener('pointerdown', e => { if (!redactSrc) return; e.preventDefault(); cv.setPointerCapture(e.pointerId); start = toImg(e); showBand(start, start); band.classList.remove('hidden'); });
+  cv.addEventListener('pointermove', e => { if (start) showBand(start, toImg(e)); });
+  const finish = e => {
+    if (!start) return; const end = toImg(e), a = start; start = null; band.classList.add('hidden');
+    const box = { x: Math.min(a.x, end.x), y: Math.min(a.y, end.y), w: Math.abs(end.x - a.x), h: Math.abs(end.y - a.y), style: $('redactStyle').value };
+    const min = Math.max(3, cv.width / 200);
+    if (box.w < min || box.h < min) return;
+    redactBoxes.push(box); redactRegion(redactOut, redactSrc.w, redactSrc.h, box); redactRepaint(box);
+    $('result').classList.add('hidden'); updateRedactUi(); refresh();
+  };
+  cv.addEventListener('pointerup', finish);
+  cv.addEventListener('pointercancel', () => { start = null; band.classList.add('hidden'); });
+})();
+$('redactUndo').onclick = () => { redactBoxes.pop(); redactRebuild(); updateRedactUi(); refresh(); };
+$('redactClear').onclick = () => { redactBoxes = []; redactRebuild(); updateRedactUi(); refresh(); };
+$('redactStyle').onchange = () => { updateRedactUi(); paintSegs(); };
+async function runRedact() {
+  if (!redactSrc || redactFor !== imageFile) throw new Error('The image is still loading. Try again in a moment.');
+  const { fmt, lossyOriginal } = resolveFormat();
+  status('Encoding\u2026'); await tick();
+  const { blob, ext, notes } = await encodeOutput(new Uint8ClampedArray(redactOut), redactSrc.w, redactSrc.h, fmt);
+  const url = URL.createObjectURL(blob);
+  showResult({ inUrl: URL.createObjectURL(imageFile), inCaption: 'Original', outUrl: url, outCaption: 'Redacted', outIsImage: true, dlUrl: url, dlName: `${stem(imageFile.name)}.redacted.${ext}` });
+  let msg = `Done. ${redactBoxes.length} area${redactBoxes.length === 1 ? '' : 's'} hidden; saved as a fresh ${LABEL[ext]}${notes.length ? ' (' + notes.join('; ') + ')' : ''} without the original\u2019s metadata.`;
+  if (lossyOriginal) msg += ' The original format is lossy, so PNG was used.';
+  if (redactBoxes.some(b => b.style !== 'black')) msg += ' Tip: use Black box for any text or numbers.';
+  status(msg, 'ok');
 }
 
 $('run').onclick = async () => {
@@ -1462,7 +2015,10 @@ $('run').onclick = async () => {
   $('run').disabled = true; $('result').classList.add('hidden');
   try {
     if (mode === 'sort') await runSort();
-    else if (mode === 'scrub') await runScrub();
+    else if (mode === 'scrub') await (batchFiles.length > 1 ? runBatchScrub() : runScrub());
+    else if (mode === 'redact') await runRedact();
+    else if (mode === 'bits') await runBits();
+    else if (mode === 'hash') await runHash();
     else if (mode === 'stego') await runStego();
     else if (enc) await (hide ? runEncrypt(pw) : runDecrypt(pw));
     else await runScramble(pw, hide);
