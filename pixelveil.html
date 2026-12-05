@@ -38,36 +38,106 @@
   .note { font-size:13px; color:var(--muted); }
   #fileInfo { padding:18px; border:1px solid var(--line); border-radius:8px; }
   .hidden { display:none; }
+  .tabs { flex-wrap:wrap; }
+  .tabs button { flex:1 1 calc(50% - 4px); min-width:110px; }
+  textarea { width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; resize:vertical; }
+  .check-row { display:flex; align-items:center; gap:8px; margin:10px 0; cursor:pointer; }
+  .check-row input { width:auto; margin:0; }
+  .check-row span { margin:0; }
+  #recoverStop.go { background:var(--bad); }
+  .bar-track { height:8px; border-radius:4px; background:var(--line); overflow:hidden; }
+  .bar-fill { height:100%; width:0%; background:var(--accent); transition:width .2s; }
+  .cand-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; margin-top:10px; }
+  .cand-grid figure { margin:0; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:var(--bg); }
+  .cand-grid img { width:100%; display:block; aspect-ratio:1/1; object-fit:cover; background:repeating-conic-gradient(#8883 0 25%, transparent 0 50%) 0 0/16px 16px; }
+  .cand-grid figcaption { padding:6px 8px; font-size:12px; color:var(--muted); }
+  .cand-grid button { width:100%; border:0; background:var(--accent); color:#fff; padding:8px; font:inherit; font-size:12px; cursor:pointer; border-radius:0 0 8px 8px; }
 </style>
 </head>
 <body>
 <main>
   <h1>PixelVeil</h1>
-  <p class="sub">Hide an image behind a password, in plain sight: encrypt it into pure noise, or scramble its pixels. Everything runs locally in your browser, including the encoders, so it works offline.</p>
+  <p class="sub">Hide an image behind a password, in plain sight: encrypt it into pure noise, or scramble its pixels. Forgot the password? Try to recover it. Just curious what colors are in an image? Sort it. Everything runs locally in your browser, including the encoders, so it works offline.</p>
 
   <div class="card">
     <div class="tabs">
       <button id="tabHide" class="on">Hide</button>
       <button id="tabReveal">Reveal</button>
+      <button id="tabRecover">Recover</button>
+      <button id="tabSort">Sort (fun)</button>
     </div>
 
+    <div id="methodWrap">
     <label for="method" style="margin-top:0">Method</label>
     <select id="method">
       <option value="encrypt" selected>Encrypt (recommended)</option>
       <option value="scramble">Scramble pixels</option>
     </select>
     <div class="note" id="methodNote" style="margin:6px 0 14px"></div>
+    </div>
+
+    <div id="tryBothWrap" class="hidden">
+      <label class="check-row">
+        <input type="checkbox" id="tryBoth">
+        <span class="note">Also try the other method for each password (slower — use this if you're not sure which one you used)</span>
+      </label>
+    </div>
 
     <div id="drop"><span id="dropText">Drop an image here, or click to choose one</span>
       <input id="file" type="file" accept="image/*,.jxl" class="hidden">
     </div>
     <div id="fileName" class="note" style="margin-top:8px"></div>
+    <div id="detectInfo" class="note hidden" style="margin-top:4px"></div>
 
+    <div id="pwSection">
     <label for="pw">Password</label>
     <input id="pw" type="password" autocomplete="off">
     <div id="confirmWrap">
       <label for="pw2">Confirm password <span class="note">(a typo here means the image can't be recovered)</span></label>
       <input id="pw2" type="password" autocomplete="off">
+    </div>
+    </div>
+
+    <div id="recoverSection" class="hidden">
+      <label style="margin-top:0">Password dictionary</label>
+      <label class="check-row">
+        <input type="checkbox" id="useBuiltin" checked>
+        <span class="note">Include the built-in list of <span id="builtinCount">0</span> very common passwords</span>
+      </label>
+      <label for="customPw">Passwords you might have used (one per line)</label>
+      <textarea id="customPw" rows="4" placeholder="e.g. old passwords, variations, a memorable phrase"></textarea>
+      <label for="dictFile">…or load a dictionary file (.txt, one password per line)</label>
+      <input id="dictFile" type="file" accept=".txt,text/plain">
+      <div id="dictSummary" class="note" style="margin-top:8px"></div>
+      <button id="recoverRun" class="go">Search</button>
+      <button id="recoverStop" class="go hidden">Stop</button>
+      <div id="recoverProgressWrap" class="hidden" style="margin-top:12px">
+        <div class="bar-track"><div id="recoverBar" class="bar-fill"></div></div>
+        <div id="recoverProgressText" class="note" style="margin-top:6px"></div>
+      </div>
+      <div id="recoverResults" class="hidden"></div>
+      <p class="note" style="margin-top:12px">For recovering your own forgotten password on a file you already have — everything runs locally and nothing is uploaded anywhere. <strong>Encrypt</strong> attempts are certain (a wrong password is always detected). <strong>Scramble</strong> has no such check, so you'll be shown the best-looking candidates to confirm by eye.</p>
+    </div>
+
+    <div id="sortSection" class="hidden">
+      <label style="margin-top:0">Sort by</label>
+      <select id="sortKey">
+        <option value="luma" selected>Brightness</option>
+        <option value="hue">Hue</option>
+        <option value="red">Red channel</option>
+        <option value="green">Green channel</option>
+        <option value="blue">Blue channel</option>
+      </select>
+      <label for="sortDir" style="margin-top:14px">Direction</label>
+      <select id="sortDir">
+        <option value="asc" selected>Ascending</option>
+        <option value="desc">Descending</option>
+      </select>
+      <label class="check-row" style="margin-top:14px">
+        <input type="checkbox" id="sortPerRow">
+        <span class="note">Sort each row separately, instead of the whole image at once</span>
+      </label>
+      <p class="note" style="margin-top:8px">Just for fun: rearranges every pixel by color so you can see what's in an image's palette. It does not hide or extract anything, and it can't be undone.</p>
     </div>
 
     <div id="fmtWrap">
@@ -258,6 +328,153 @@ async function decryptImage(rgba, w, h, password) {
   if (6 + nl + len > pt.length) throw new Error('corrupt envelope');
   return { name, bytes: pt.slice(6 + nl, 6 + nl + len) };
 }
+
+
+// ============ DETECTION: "does this still look scrambled?" ============
+// Idea: a permutation destroys spatial correlation. In a natural photo, neighboring
+// pixels are usually similar (low local gradient). Once the pixels are shuffled
+// (or were random noise to begin with), a neighboring pair is statistically no
+// different from any two random pixels in the image. So we compare:
+//   average |difference| between HORIZONTALLY ADJACENT pixels
+//   average |difference| between RANDOM pixel pairs
+// score = adjacent / random.  ~1.0 => looks shuffled/random.  Well below 1 => looks
+// like an ordinary photo. This is a heuristic, not a proof.
+function lumaAt(rgba, i) {
+  const p = i * 4;
+  return (rgba[p] * 299 + rgba[p + 1] * 587 + rgba[p + 2] * 114) / 1000;
+}
+
+// Deterministic PRNG (mulberry32) so the score is reproducible for a given image/seed.
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function smoothnessScore(rgba, w, h, sampleCap = 60000) {
+  const n = w * h;
+  if (n < 4 || w < 2) return 1;
+  const rnd = mulberry32(0xC0FFEE ^ n);
+
+  const totalAdj = (w - 1) * h;
+  const stepAdj = Math.max(1, Math.floor(totalAdj / sampleCap));
+  let adjSum = 0, adjCount = 0;
+  outer:
+  for (let y = 0; y < h; y++) {
+    const base = y * w;
+    for (let x = 0; x < w - 1; x += stepAdj) {
+      const i = base + x;
+      adjSum += Math.abs(lumaAt(rgba, i) - lumaAt(rgba, i + 1));
+      adjCount++;
+      if (adjCount >= sampleCap) break outer;
+    }
+  }
+  const avgAdj = adjSum / Math.max(1, adjCount);
+
+  const pairCount = Math.min(sampleCap, 60000);
+  let randSum = 0;
+  for (let k = 0; k < pairCount; k++) {
+    const a = Math.floor(rnd() * n), b = Math.floor(rnd() * n);
+    randSum += Math.abs(lumaAt(rgba, a) - lumaAt(rgba, b));
+  }
+  const avgRandom = randSum / pairCount;
+  if (avgRandom < 1e-6) return 0;          // flat/blank image: trivially "smooth"
+  return Math.min(1.5, avgAdj / avgRandom);
+}
+
+function classifyScrambled(score) {
+  if (score >= 0.75) return { verdict: 'scrambled', label: 'Looks scrambled or like random noise' };
+  if (score <= 0.45) return { verdict: 'natural', label: 'Looks like an ordinary photo' };
+  return { verdict: 'unsure', label: "Not sure — could be a busy photo or a scrambled image" };
+}
+
+// ============ SORT MODE (fun; not reversible, not for hiding data) ============
+function hueOf(r, g, b) {
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  if (d === 0) return 0;
+  let h;
+  if (max === r) h = ((g - b) / d) % 6;
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  h *= 60; if (h < 0) h += 360;
+  return h;
+}
+
+function sortKeyFn(key) {
+  switch (key) {
+    case 'red':   return (r, g, b) => r;
+    case 'green': return (r, g, b) => g;
+    case 'blue':  return (r, g, b) => b;
+    case 'hue':   return (r, g, b) => hueOf(r, g, b);
+    case 'luma':
+    default:      return (r, g, b) => r * 299 + g * 587 + b * 114;
+  }
+}
+
+// Rearranges pixels by color. Same multiset of pixels, different (sorted) order.
+// perRow: sort each row independently instead of the whole image at once.
+function sortPixels(rgba, w, h, { key = 'luma', ascending = true, perRow = false } = {}) {
+  const n = w * h;
+  const f = sortKeyFn(key);
+  const keyOf = i => { const p = i * 4; return f(rgba[p], rgba[p + 1], rgba[p + 2]); };
+  const sign = ascending ? 1 : -1;
+  const out = new Uint8ClampedArray(rgba.length);
+  const copyPixel = (src, dstIdx) => {
+    const sp = src * 4, dp = dstIdx * 4;
+    out[dp] = rgba[sp]; out[dp + 1] = rgba[sp + 1]; out[dp + 2] = rgba[sp + 2]; out[dp + 3] = 255;
+  };
+  if (perRow) {
+    const idx = new Array(w);
+    for (let y = 0; y < h; y++) {
+      const base = y * w;
+      for (let x = 0; x < w; x++) idx[x] = base + x;
+      idx.sort((a, b) => (keyOf(a) - keyOf(b)) * sign);
+      for (let x = 0; x < w; x++) copyPixel(idx[x], base + x);
+    }
+  } else {
+    const idx = new Array(n);
+    for (let i = 0; i < n; i++) idx[i] = i;
+    idx.sort((a, b) => (keyOf(a) - keyOf(b)) * sign);
+    for (let i = 0; i < n; i++) copyPixel(idx[i], i);
+  }
+  return out;
+}
+
+// ============ PASSWORD RECOVERY (your own forgotten password, run locally) ============
+// A modest built-in list of very commonly reused passwords, for convenience.
+// This never leaves the browser and is only ever tried against a file already on your device.
+const BUILTIN_PASSWORDS = [
+  '123456','password','123456789','12345678','12345','qwerty','abc123','password1','111111','123123',
+  '1234567','admin','letmein','welcome','monkey','login','princess','qwertyuiop','solo','starwars',
+  'dragon','master','hello','freedom','whatever','qazwsx','trustno1','batman','zaq1zaq1','121212',
+  '000000','iloveyou','sunshine','football','baseball','shadow','michael','jennifer','jordan','superman',
+  'harley','ranger','buster','soccer','hockey','killer','george','andrew','charlie','amanda',
+  'internet','1q2w3e4r','hunter','computer','hannah','thomas','summer','taylor','bailey','mustang',
+  'access','yankees','987654321','test','asdf1234','jessica','nicole','daniel','maggie','matthew',
+  'cookie','mickey','ashley','tigger','pepper','chelsea','samantha','jasmine','pokemon','banana',
+  '11111111','q1w2e3r4','phoenix','aaaaaa','snoopy','12341234','login123','welcome1','admin123','root',
+  'toor','changeme','passw0rd','Password1','P@ssw0rd','123qwe','qweasdzxc','asdfghjkl','zxcvbnm','1qaz2wsx',
+  'qwe123','abcd1234','iloveyou1','aaaaaaaa','00000000','121212121','55555','7777777','1234567890','qwerty123',
+  '123123123','correcthorsebatterystaple'
+];
+
+// Combine dictionary sources in priority order, drop blanks/duplicates (case-sensitive), cap the length.
+function buildDictionary(lists, cap = 50000) {
+  const seen = new Set(); const out = [];
+  for (const list of lists) {
+    for (const raw of list) {
+      const pw = String(raw).replace(/[\r\n]+$/, '');
+      if (!pw || seen.has(pw)) continue;
+      seen.add(pw); out.push(pw);
+      if (out.length >= cap) return out;
+    }
+  }
+  return out;
+}
 </script>
 
 <!-- ============ Image encoders (JPEG XL + WebP, lossless), bundled so no network is needed ============ -->
@@ -290,7 +507,7 @@ const TINY_JXL = '/woAELASCAgQADwASxiLFcJJ5tkB9iaLWPgD';   // 1x1 JPEG XL, used 
 const MIME  = { png:'image/png', webp:'image/webp', jxl:'image/jxl' };
 const LABEL = { png:'PNG', webp:'WebP', jxl:'JPEG XL' };
 const NAME_MIME = { png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', webp:'image/webp', gif:'image/gif', avif:'image/avif', jxl:'image/jxl', bmp:'image/bmp' };
-let mode = 'hide', imageFile = null, nativeJxl = false, urls = [];
+let mode = 'hide', imageFile = null, nativeJxl = false, urls = [], recoverStopFlag = false, recovering = false;
 
 // Does this browser decode JPEG XL natively? (Needed to read .jxl files exactly.)
 (async () => {
@@ -301,6 +518,7 @@ let mode = 'hide', imageFile = null, nativeJxl = false, urls = [];
   } catch (e) { nativeJxl = false; }
   if (!nativeJxl) $('jxlOpt').textContent = 'JPEG XL (lossless; this browser can write it but not open it)';
 })();
+$('builtinCount').textContent = BUILTIN_PASSWORDS.length;
 
 const METHOD_NOTE = {
   encrypt: 'AES-256-GCM with an Argon2id-derived key. The result is a rectangle of pure static, about the size of your original file, with no recognizable header. Revealing it gives back your exact original file. A wrong password or any alteration is detected.',
@@ -308,24 +526,49 @@ const METHOD_NOTE = {
 };
 
 function updateUi() {
-  const method = $('method').value, hide = mode === 'hide', enc = method === 'encrypt';
-  $('tabHide').classList.toggle('on', hide);
-  $('tabReveal').classList.toggle('on', !hide);
+  const method = $('method').value, hide = mode === 'hide', reveal = mode === 'reveal', recover = mode === 'recover', sort = mode === 'sort';
+  const enc = method === 'encrypt';
+  [['tabHide','hide'],['tabReveal','reveal'],['tabRecover','recover'],['tabSort','sort']].forEach(([id, m]) => $(id).classList.toggle('on', mode === m));
+
+  $('methodWrap').classList.toggle('hidden', sort);
+  $('tryBothWrap').classList.toggle('hidden', !recover);
+  $('pwSection').classList.toggle('hidden', !(hide || reveal));
+  $('recoverSection').classList.toggle('hidden', !recover);
+  $('sortSection').classList.toggle('hidden', !sort);
   $('confirmWrap').classList.toggle('hidden', !hide);
-  $('fmtWrap').classList.toggle('hidden', !hide && enc);          // revealing an encrypted image returns the original file
-  $('methodNote').textContent = METHOD_NOTE[method];
-  $('run').textContent = hide ? (enc ? 'Encrypt' : 'Scramble') : (enc ? 'Decrypt' : 'Unscramble');
+  // output format: needed whenever the result is an image we encode ourselves
+  const needsFmt = hide || (reveal && !enc) || sort || (recover && (method === 'scramble' || $('tryBoth').checked));
+  $('fmtWrap').classList.toggle('hidden', !needsFmt);
+  $('methodNote').textContent = sort ? '' : METHOD_NOTE[method];
+
+  $('run').classList.toggle('hidden', recover);
+  $('status').classList.toggle('hidden', recover);
+  if (hide) $('run').textContent = enc ? 'Encrypt' : 'Scramble';
+  else if (reveal) $('run').textContent = enc ? 'Decrypt' : 'Unscramble';
+  else if (sort) $('run').textContent = 'Sort pixels';
+
   $('dropText').textContent = (hide && enc) ? 'Drop an image (or any file) here, or click to choose one'
                                             : 'Drop an image here, or click to choose one';
   $('file').accept = (hide && enc) ? '' : 'image/*,.jxl';
   $('result').classList.add('hidden'); status('');
+  $('recoverResults').classList.add('hidden'); $('recoverResults').innerHTML = '';
+  $('recoverProgressWrap').classList.add('hidden');
+  $('recoverStop').classList.add('hidden'); $('recoverRun').classList.remove('hidden');
+  refresh();
 }
 $('tabHide').onclick = () => { mode = 'hide'; updateUi(); };
 $('tabReveal').onclick = () => { mode = 'reveal'; updateUi(); };
+$('tabRecover').onclick = () => { mode = 'recover'; updateUi(); };
+$('tabSort').onclick = () => { mode = 'sort'; updateUi(); };
 $('method').onchange = updateUi;
+$('tryBoth').onchange = updateUi;
 
 function status(msg, cls='') { const s=$('status'); s.textContent=msg; s.className=cls; }
-function refresh() { $('run').disabled = !(imageFile && $('pw').value); }
+function refresh() {
+  const needsPw = mode === 'hide' || mode === 'reveal';
+  $('run').disabled = !(imageFile && (!needsPw || $('pw').value));
+  $('recoverRun').disabled = !imageFile || recovering;
+}
 
 const drop = $('drop'), fileInput = $('file');
 drop.onclick = () => fileInput.click();
@@ -333,8 +576,29 @@ drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
 drop.ondragleave = () => drop.classList.remove('over');
 drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); pick(e.dataTransfer.files[0]); };
 fileInput.onchange = () => pick(fileInput.files[0]);
-function pick(f) { if (!f) return; imageFile = f; $('fileName').textContent = f.name; refresh(); }
+function pick(f) {
+  if (!f) return;
+  imageFile = f; $('fileName').textContent = f.name; refresh();
+  $('detectInfo').classList.add('hidden');
+  detectOnLoad(f);
+}
 $('pw').oninput = refresh;
+
+// Best-effort, non-blocking: does this look scrambled/random, or like an ordinary photo?
+// Purely informational; failures (unreadable file, exotic format) are ignored.
+async function detectOnLoad(file) {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const c = document.createElement('canvas'); c.width = bitmap.width; c.height = bitmap.height;
+    const ctx = c.getContext('2d', { willReadFrequently:true }); ctx.drawImage(bitmap, 0, 0);
+    const { data } = ctx.getImageData(0, 0, c.width, c.height);
+    if (file !== imageFile) return;              // a newer file was picked meanwhile
+    const score = smoothnessScore(data, c.width, c.height);
+    const { label } = classifyScrambled(score);
+    $('detectInfo').textContent = `${label} (score ${score.toFixed(2)}; 0 = smooth photo, 1 = fully random).`;
+    $('detectInfo').classList.remove('hidden');
+  } catch (e) { /* not decodable here (e.g. non-native .jxl, or not an image) — say nothing */ }
+}
 
 function formatOf(file) {
   const t = (file.type || '').toLowerCase(), n = file.name.toLowerCase();
@@ -359,7 +623,7 @@ async function loadImageData(file) {
   let bitmap;
   try { bitmap = await createImageBitmap(blob, BITMAP_OPTS); }
   catch (e) {
-    if (formatOf(file) === 'jxl') throw new Error("This browser can't open JPEG XL files, and software decoders aren't bit-exact, so revealing here would give a damaged result. Open this page in a browser with native JPEG XL support (e.g. Safari), or use PNG or WebP output.");
+    if (formatOf(file) === 'jxl') throw new Error("This browser can't open JPEG XL files, and software decoders aren't bit-exact, so working with it here would give a damaged result. Open this page in a browser with native JPEG XL support (e.g. Safari), or use PNG or WebP output.");
     throw new Error('Could not read that image.');
   }
   return { rgba: bitmapToRgba(bitmap), w: bitmap.width, h: bitmap.height };
@@ -455,7 +719,7 @@ async function encodeOutput(rgba, w, h, fmt, compact = false) {
 }
 
 const tick = (ms=0) => new Promise(r => setTimeout(r, ms));
-const stem = name => name.replace(/\.[^.]+$/, '').replace(/\.(scrambled|restored|encrypted)$/, '');
+const stem = name => name.replace(/\.[^.]+$/, '').replace(/\.(scrambled|restored|encrypted|sorted)$/, '');
 
 function resolveFormat() {
   const orig = formatOf(imageFile);
@@ -530,16 +794,164 @@ async function runDecrypt(pw) {
   status('Decrypted and verified: this is your exact original file.', 'ok');
 }
 
+async function runSort() {
+  const { fmt, lossyOriginal } = resolveFormat();
+  status('Reading image…'); await tick();
+  const { rgba, w, h } = await loadImageData(imageFile);
+  flattenAlpha(rgba);
+  const key = $('sortKey').value, ascending = $('sortDir').value === 'asc', perRow = $('sortPerRow').checked;
+  status('Sorting ' + (w*h).toLocaleString() + ' pixels…'); await tick(30);
+  const out = sortPixels(rgba, w, h, { key, ascending, perRow });
+  status('Encoding ' + LABEL[fmt] + '…'); await tick();
+  const { blob, ext, notes } = await encodeOutput(out, w, h, fmt);
+  const name = `${stem(imageFile.name)}.sorted.${ext}`;
+  const outUrl = URL.createObjectURL(blob);
+  showResult({ inUrl: URL.createObjectURL(imageFile), inCaption: 'Input',
+    outUrl, outCaption: 'Sorted by ' + key, outIsImage: true, dlUrl: outUrl, dlName: name });
+  let msg = `Done. Saved as ${LABEL[ext]} (lossless${notes.length ? ', ' + notes.join('; ') : ''}). This is a one-way visual effect, not something to unscramble.`;
+  if (lossyOriginal) msg += ' The original format is lossy, so PNG was used.';
+  status(msg, ext === fmt ? 'ok' : 'err');
+}
+
 $('run').onclick = async () => {
   const pw = $('pw').value, hide = mode === 'hide', enc = $('method').value === 'encrypt';
-  if (hide && pw !== $('pw2').value) { status('Passwords do not match.', 'err'); return; }
+  if (mode === 'hide' && pw !== $('pw2').value) { status('Passwords do not match.', 'err'); return; }
   $('run').disabled = true; $('result').classList.add('hidden');
   try {
-    if (enc) await (hide ? runEncrypt(pw) : runDecrypt(pw));
+    if (mode === 'sort') await runSort();
+    else if (enc) await (hide ? runEncrypt(pw) : runDecrypt(pw));
     else await runScramble(pw, hide);
   } catch (e) { console.error(e); status(e.message || String(e), 'err'); }
   refresh();
 };
+
+// ============ RECOVER (dictionary attack against your own forgotten password) ============
+function recoverStatus(msg, cls = '') { const s = $('recoverProgressText'); s.textContent = msg; s.className = 'note' + (cls ? ' ' + cls : ''); }
+
+async function gatherCandidates() {
+  const sources = [];
+  if ($('useBuiltin').checked) sources.push(BUILTIN_PASSWORDS);
+  const custom = $('customPw').value.split('\n').map(s => s.trim()).filter(Boolean);
+  if (custom.length) sources.push(custom);
+  const f = $('dictFile').files[0];
+  if (f) {
+    const text = await f.text();
+    sources.push(text.split('\n').map(s => s.trim()).filter(Boolean));
+  }
+  return buildDictionary(sources);
+}
+
+$('useBuiltin').onchange = $('customPw').oninput = $('dictFile').onchange = updateDictSummary;
+async function updateDictSummary() {
+  const list = await gatherCandidates();
+  $('dictSummary').textContent = list.length
+    ? `${list.length.toLocaleString()} password${list.length === 1 ? '' : 's'} to try.`
+    : 'No passwords yet — check the built-in list, type some, or choose a file.';
+}
+updateDictSummary();
+
+function makeCandidateCard(password, score, blobUrl, ext) {
+  const fig = document.createElement('figure');
+  const img = document.createElement('img'); img.src = blobUrl; img.alt = '';
+  const cap = document.createElement('figcaption');
+  cap.innerHTML = `<div style="word-break:break-all"><strong>${password.replace(/[<>&]/g, c => ({ '<':'&lt;', '>':'&gt;', '&':'&amp;' }[c]))}</strong></div><div>smoothness ${score.toFixed(2)}</div>`;
+  const btn = document.createElement('button'); btn.textContent = 'Use this — view & download';
+  btn.onclick = () => {
+    showResult({ inUrl: URL.createObjectURL(imageFile), inCaption: 'Input',
+      outUrl: blobUrl, outCaption: `Unscrambled with “${password}”`, outIsImage: true, dlUrl: blobUrl, dlName: `${stem(imageFile.name)}.restored.${ext}` });
+    status(`Using password “${password}” (you chose this from the candidates).`, 'ok');
+    $('status').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+  fig.append(img, cap, btn);
+  return fig;
+}
+
+$('recoverStop').onclick = () => { recoverStopFlag = true; };
+
+$('recoverRun').onclick = async () => {
+  const candidates = await gatherCandidates();
+  if (!candidates.length) { recoverStatus('Add at least one password to try.', 'err'); return; }
+  const method = $('method').value, both = $('tryBoth').checked;
+  const tryEncrypt = method === 'encrypt' || both, tryScramble = method === 'scramble' || both;
+
+  recovering = true; recoverStopFlag = false;
+  $('recoverRun').classList.add('hidden'); $('recoverStop').classList.remove('hidden');
+  $('recoverResults').classList.add('hidden'); $('recoverResults').innerHTML = '';
+  $('recoverProgressWrap').classList.remove('hidden'); $('recoverBar').style.width = '0%';
+  refresh();
+
+  try {
+    recoverStatus('Reading image…');
+    const { rgba, w, h } = await loadImageData(imageFile);
+    const { fmt } = resolveFormat();
+    const top = [];                                   // bounded best-first list for scramble candidates
+    const TOPK = 5;
+    let found = null, triedCount = 0;
+    const t0 = performance.now();
+
+    for (let i = 0; i < candidates.length; i++) {
+      if (recoverStopFlag) break;
+      const pw = candidates[i];
+      triedCount = i + 1;
+
+      if (tryEncrypt) {
+        try { const result = await decryptImage(rgba, w, h, pw); found = { password: pw, result }; break; }
+        catch (e) { /* wrong password for encrypt; fall through to scramble check below */ }
+      }
+      if (tryScramble) {
+        const out = await transform(rgba, w, h, pw, 'unscramble');
+        const score = smoothnessScore(out, w, h);
+        if (top.length < TOPK || score < top[top.length - 1].score) {
+          top.push({ password: pw, score, rgba: out });
+          top.sort((a, b) => a.score - b.score);
+          if (top.length > TOPK) top.pop();
+        }
+      }
+
+      const elapsed = (performance.now() - t0) / 1000;
+      const rate = triedCount / Math.max(0.001, elapsed);
+      const eta = rate > 0 ? Math.round((candidates.length - triedCount) / rate) : 0;
+      $('recoverBar').style.width = (100 * triedCount / candidates.length).toFixed(1) + '%';
+      recoverStatus(`Tried ${triedCount.toLocaleString()} of ${candidates.length.toLocaleString()} (${rate.toFixed(1)}/s) — about ${eta}s left. Each attempt is deliberately slow (that's what makes the password hard to brute-force).`);
+      await tick(0);                                   // yield so the UI stays responsive and Stop can be noticed
+    }
+
+    if (found) {
+      const safeName = (found.result.name || 'restored').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_') || 'restored';
+      const ext = safeName.includes('.') ? safeName.split('.').pop().toLowerCase() : '';
+      const mimeType = NAME_MIME[ext] || 'application/octet-stream';
+      const url = URL.createObjectURL(new Blob([found.result.bytes], { type: mimeType }));
+      showResult({ inUrl: URL.createObjectURL(imageFile), inCaption: 'Encrypted image',
+        outUrl: url, outCaption: 'Decrypted: ' + safeName, outIsImage: mimeType.startsWith('image/') && mimeType !== 'image/jxl' || (mimeType === 'image/jxl' && nativeJxl),
+        outInfo: `${safeName} (${found.result.bytes.length.toLocaleString()} bytes). This isn't an image the browser can preview, so use the download button.`,
+        dlUrl: url, dlName: safeName });
+      recoverStatus(`Found it after ${triedCount.toLocaleString()} attempt${triedCount===1?'':'s'}: the password is “${found.password}”.`, 'ok');
+    } else if (tryScramble && top.length) {
+      const grid = document.createElement('div'); grid.className = 'cand-grid';
+      for (const cand of top) {
+        const { blob, ext } = await encodeOutput(cand.rgba, w, h, fmt);
+        grid.appendChild(makeCandidateCard(cand.password, cand.score, URL.createObjectURL(blob), ext));
+      }
+      $('recoverResults').innerHTML = '';
+      const hint = document.createElement('p'); hint.className = 'note';
+      hint.textContent = top[0].score <= 0.6
+        ? 'The top candidate below looks like it may be the right one (lower = smoother = more likely correct) — check it visually.'
+        : 'None of these look clearly unscrambled (all candidates still look noisy). The right password may not be in your dictionary, or this image used Encrypt rather than Scramble.';
+      $('recoverResults').append(hint, grid);
+      $('recoverResults').classList.remove('hidden');
+      recoverStatus(recoverStopFlag
+        ? `Stopped after ${triedCount.toLocaleString()} of ${candidates.length.toLocaleString()} attempts. Showing the best candidates found so far.`
+        : `Tried all ${candidates.length.toLocaleString()} passwords. No guaranteed match (Scramble has no way to confirm success) — showing the ${top.length} best-looking candidates below.`);
+    } else {
+      recoverStatus(recoverStopFlag ? `Stopped after ${triedCount.toLocaleString()} attempts. No match yet.` : `Tried all ${candidates.length.toLocaleString()} passwords. None of them worked.`, 'err');
+    }
+  } catch (e) {
+    console.error(e); recoverStatus(e.message || String(e), 'err');
+  }
+  recovering = false; $('recoverStop').classList.add('hidden'); $('recoverRun').classList.remove('hidden');
+  refresh();
+};
+
 updateUi();
 </script>
 </body>
