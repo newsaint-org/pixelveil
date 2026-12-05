@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PixelVeil 0.8</title>
+<title>PixelVeil 0.9</title>
 <style>
   :root { --bg:#0f1115; --panel:#181b22; --line:#2a2f3a; --text:#e8eaf0; --muted:#8b93a7; --accent:#7c9cff; --bad:#ff7b7b; --ok:#7be0a3; }
   @media (prefers-color-scheme: light) {
@@ -65,6 +65,33 @@
   .tool-menu button { width:100%; text-align:left; padding:10px 12px; border:0; border-radius:8px; background:transparent; color:var(--text); font:inherit; cursor:pointer; }
   .tool-menu button:hover, .tool-menu button:focus-visible { background:var(--bg); outline:none; }
   .tool-menu button.on { background:var(--accent); color:#fff; font-weight:600; }
+
+  .sw-row { display:flex; align-items:center; gap:10px; margin:14px 0 0; flex-wrap:wrap; }
+  .sw-row .sw-title { font-size:13px; color:var(--muted); min-width:92px; }
+  .sw-opt { font-size:14px; color:var(--muted); cursor:pointer; user-select:none; }
+  .sw-opt.on { color:var(--text); font-weight:600; }
+  .switch { position:relative; display:inline-block; width:46px; height:26px; margin:0; flex:none; }
+  .switch input { opacity:0; width:0; height:0; position:absolute; }
+  .switch .slider { position:absolute; inset:0; background:var(--line); border-radius:26px; transition:.18s; cursor:pointer; }
+  .switch .slider::before { content:""; position:absolute; width:20px; height:20px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.18s; box-shadow:0 1px 3px #0005; }
+  .switch input:checked + .slider { background:var(--accent); }
+  .switch input:checked + .slider::before { transform:translateX(20px); }
+  .switch input:focus-visible + .slider { outline:2px solid var(--accent); outline-offset:2px; }
+  .file-chip { display:flex; align-items:center; gap:12px; margin-top:10px; padding:8px 10px; border:1px solid var(--accent); border-radius:10px; background:var(--bg); }
+  .file-chip img, .file-chip .file-icon { width:56px; height:56px; object-fit:cover; border-radius:6px; flex:none; background:repeating-conic-gradient(#8883 0 25%, transparent 0 50%) 0 0/12px 12px; display:flex; align-items:center; justify-content:center; font-size:26px; }
+  .file-chip .fc-name { color:var(--text); font-weight:600; font-size:14px; word-break:break-all; }
+  .file-chip .fc-size { color:var(--muted); font-size:12px; }
+  .file-chip .fc-clear { margin-left:auto; background:none; border:1px solid var(--line); color:var(--text); border-radius:8px; width:30px; height:30px; cursor:pointer; font-size:14px; flex:none; }
+  #metaPanel { margin-top:14px; border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:var(--bg); }
+  #metaPanel h4 { margin:0 0 8px; font-size:14px; }
+  #metaPanel table { width:100%; border-collapse:collapse; font-size:13px; }
+  #metaPanel td { padding:4px 6px; border-top:1px solid var(--line); vertical-align:top; word-break:break-word; }
+  #metaPanel td:first-child { color:var(--muted); width:40%; }
+  #metaPanel tr.sensitive td { color:var(--bad); font-weight:600; }
+  .meta-badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; margin-left:6px; }
+  .meta-badge.has { background:var(--bad); color:#fff; }
+  .meta-badge.none { background:var(--ok); color:#fff; }
+  .meta-badge.unk { background:var(--line); color:var(--text); }
 </style>
 </head>
 <body>
@@ -85,24 +112,13 @@
     </div>
 
     <div id="methodWrap">
-    <label for="method" style="margin-top:0">Method</label>
-    <select id="method">
-      <option value="encrypt" selected>Encrypt (recommended)</option>
-      <option value="scramble">Scramble pixels</option>
-    </select>
+    <select id="method" class="hidden"><option value="encrypt" selected>Encrypt</option><option value="scramble">Scramble</option></select>
+    <select id="pvMode" class="hidden"><option value="hide" selected>Hide</option><option value="reveal">Reveal</option></select>
+    <select id="pvRecovery" class="hidden"><option value="no" selected>No</option><option value="yes">Yes</option></select>
+    <div class="sw-row" style="margin-top:0"><span class="sw-title">Method</span><span class="sw-opt" data-for="swMethod" data-val="0">Encrypt</span><label class="switch"><input type="checkbox" id="swMethod" aria-label="Method: Encrypt or Scramble"><span class="slider"></span></label><span class="sw-opt" data-for="swMethod" data-val="1">Scramble</span></div>
     <div class="note" id="methodNote" style="margin:6px 0 0"></div>
-    <label for="pvMode">Mode</label>
-    <select id="pvMode">
-      <option value="hide" selected>Hide</option>
-      <option value="reveal">Reveal</option>
-    </select>
-    <div id="pvRecoveryWrap" class="hidden">
-      <label for="pvRecovery">Recovery (forgot the password?)</label>
-      <select id="pvRecovery">
-        <option value="no" selected>No</option>
-        <option value="yes">Yes</option>
-      </select>
-    </div>
+    <div class="sw-row"><span class="sw-title">Mode</span><span class="sw-opt" data-for="swMode" data-val="0">Hide</span><label class="switch"><input type="checkbox" id="swMode" aria-label="Mode: Hide or Reveal"><span class="slider"></span></label><span class="sw-opt" data-for="swMode" data-val="1">Reveal</span></div>
+    <div id="pvRecoveryWrap" class="hidden"><div class="sw-row"><span class="sw-title">Recovery</span><span class="sw-opt" data-for="swRecovery" data-val="0">Off</span><label class="switch"><input type="checkbox" id="swRecovery" aria-label="Password recovery"><span class="slider"></span></label><span class="sw-opt" data-for="swRecovery" data-val="1">On (forgot the password)</span></div></div>
     <div style="height:14px"></div>
     </div>
 
@@ -116,7 +132,7 @@
     <div id="drop"><span id="dropText">Drop an image here, or click to choose one</span>
       <input id="file" type="file" accept="image/*,.jxl" class="hidden">
     </div>
-    <div id="fileName" class="note" style="margin-top:8px"></div>
+    <div id="fileName"></div>
     <div id="detectInfo" class="note hidden" style="margin-top:4px"></div>
 
     <div id="pwSection">
@@ -147,7 +163,9 @@
     </div>
 
     <div id="recoverSection" class="hidden">
-      <label style="margin-top:0">Password dictionary</label>
+      <div class="sw-row" style="margin-top:0"><span class="sw-title">Speed</span><span class="sw-opt" data-for="swSlow" data-val="0">Fast</span><label class="switch"><input type="checkbox" id="swSlow" aria-label="Recovery speed: Fast or Slow"><span class="slider"></span></label><span class="sw-opt" data-for="swSlow" data-val="1">Slow (try variations)</span></div>
+      <div class="note" id="speedNote" style="margin:6px 0 0">Fast tries each password exactly as written.</div>
+      <label>Password dictionary</label>
       <label class="check-row">
         <input type="checkbox" id="useBuiltin" checked>
         <span class="note">Include the built-in list of <span id="builtinCount">0</span> very common passwords</span>
@@ -176,11 +194,8 @@
         <option value="green">Green channel</option>
         <option value="blue">Blue channel</option>
       </select>
-      <label for="sortDir" style="margin-top:14px">Direction</label>
-      <select id="sortDir">
-        <option value="asc" selected>Ascending</option>
-        <option value="desc">Descending</option>
-      </select>
+      <select id="sortDir" class="hidden"><option value="asc" selected>Ascending</option><option value="desc">Descending</option></select>
+      <div class="sw-row"><span class="sw-title">Direction</span><span class="sw-opt" data-for="swSortDir" data-val="0">Ascending</span><label class="switch"><input type="checkbox" id="swSortDir" aria-label="Sort direction"><span class="slider"></span></label><span class="sw-opt" data-for="swSortDir" data-val="1">Descending</span></div>
       <label class="check-row" style="margin-top:14px">
         <input type="checkbox" id="sortPerRow">
         <span class="note">Sort each row separately, instead of the whole image at once</span>
@@ -191,14 +206,12 @@
     <div id="scrubSection" class="hidden">
       <p class="note" style="margin-top:0"><strong>Metadata scrubber:</strong> decodes the visible pixels and writes a brand-new image. EXIF, GPS location, camera/lens details, timestamps, comments, embedded thumbnails and other container metadata are not copied. Any EXIF rotation is baked into the pixels so the photo still displays the right way up.</p>
       <label class="check-row"><input type="checkbox" id="scrubAlpha" checked><span class="note">Keep transparency (when the image has any)</span></label>
+      <div id="metaPanel" class="hidden"></div>
     </div>
 
     <div id="stegoSection" class="hidden">
-      <label for="stegoAction" style="margin-top:0">Action</label>
-      <select id="stegoAction">
-        <option value="embed" selected>Embed hidden text</option>
-        <option value="extract">Extract hidden text</option>
-      </select>
+      <select id="stegoAction" class="hidden"><option value="embed" selected>Embed</option><option value="extract">Extract</option></select>
+      <div class="sw-row" style="margin-top:0"><span class="sw-title">Action</span><span class="sw-opt" data-for="swStego" data-val="0">Embed text</span><label class="switch"><input type="checkbox" id="swStego" aria-label="Embed or extract hidden text"><span class="slider"></span></label><span class="sw-opt" data-for="swStego" data-val="1">Extract text</span></div>
       <div id="stegoEmbedWrap">
         <label for="stegoText">Hidden text</label>
         <textarea id="stegoText" rows="6" placeholder="Type the message to hide inside the image's pixels"></textarea>
@@ -625,7 +638,7 @@ const LABEL = { png:'PNG', webp:'WebP', jxl:'JPEG XL' };
 const NAME_MIME = { png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', webp:'image/webp', gif:'image/gif', avif:'image/avif', jxl:'image/jxl', bmp:'image/bmp' };
 const TOOL_NAMES = { scrambler:'Scrambler', stego:'Steganography', scrub:'Metadata', sort:'Fun' };
 let tool = 'scrambler';
-let stegoDims = null, stegoDimsFile = null;
+let stegoDims = null, stegoDimsFile = null, metaShownFor = null;
 // The Scrambler tool's three dropdowns map onto the original internal modes: hide / reveal / recover.
 function syncMode() {
   mode = tool === 'scrambler'
@@ -664,6 +677,9 @@ function updateUi() {
   $('recoverSection').classList.toggle('hidden', !recover);
   $('sortSection').classList.toggle('hidden', !sort);
   $('scrubSection').classList.toggle('hidden', !scrub);
+  if (!scrub || !imageFile) $('metaPanel').classList.add('hidden');
+  else if (metaShownFor !== imageFile) showMetadata(imageFile);
+  else $('metaPanel').classList.remove('hidden');
   $('stegoSection').classList.toggle('hidden', !stego);
   $('confirmWrap').classList.toggle('hidden', !hide);
   $('genWrap').classList.toggle('hidden', !hide);
@@ -690,11 +706,43 @@ function updateUi() {
   $('recoverStop').classList.add('hidden'); $('recoverRun').classList.remove('hidden');
   refresh();
 }
-$('tabScrambler').onclick = () => { tool = 'scrambler'; updateUi(); };
-$('tabStego').onclick = () => { tool = 'stego'; updateUi(); };
-$('tabScrub').onclick = () => { tool = 'scrub'; updateUi(); };
-$('tabSort').onclick = () => { tool = 'sort'; updateUi(); };
-$('pvMode').onchange = updateUi;
+// ---- Toggle switches: each drives a hidden <select>, so existing code keeps reading .value ----
+const SWITCHES = [['swMethod','method','encrypt','scramble'], ['swMode','pvMode','hide','reveal'], ['swRecovery','pvRecovery','no','yes'],
+                  ['swStego','stegoAction','embed','extract'], ['swSortDir','sortDir','asc','desc']];
+function paintSwitch(id) {
+  const on = $(id).checked;
+  document.querySelectorAll(`.sw-opt[data-for="${id}"]`).forEach(el => el.classList.toggle('on', (el.dataset.val === '1') === on));
+}
+for (const [sw, sel, a, b] of SWITCHES) {
+  $(sw).checked = $(sel).value === b; paintSwitch(sw);
+  $(sw).addEventListener('change', () => { $(sel).value = $(sw).checked ? b : a; paintSwitch(sw); $(sel).dispatchEvent(new Event('change')); });
+}
+document.querySelectorAll('.sw-opt').forEach(el => el.onclick = () => {
+  const box = $(el.dataset.for), want = el.dataset.val === '1';
+  if (box.checked !== want) { box.checked = want; box.dispatchEvent(new Event('change')); }
+});
+$('swSlow').addEventListener('change', () => {
+  paintSwitch('swSlow');
+  $('speedNote').textContent = $('swSlow').checked
+    ? 'Slow also tries common variations of each password: capitalisation, letter swaps (a\u2192@, o\u21920, e\u21923, i\u21921, s\u2192$), reversed, and endings like 1, 123, !, # and recent years. Roughly 90\u00D7 more attempts.'
+    : 'Fast tries each password exactly as written.';
+  updateDictSummary();
+});
+paintSwitch('swSlow');
+
+// ---- Passwords never carry over between tools or between Hide/Reveal ----
+function clearSecrets() {
+  $('pw').value = ''; $('pw2').value = '';
+  $('genPreview').textContent = ''; $('genResult').classList.add('hidden');
+  $('customPw').value = ''; $('dictFile').value = '';
+  updateDictSummary();
+}
+function switchTool(t) { if (t !== tool) clearSecrets(); tool = t; updateUi(); }
+$('tabScrambler').onclick = () => switchTool('scrambler');
+$('tabStego').onclick = () => switchTool('stego');
+$('tabScrub').onclick = () => switchTool('scrub');
+$('tabSort').onclick = () => switchTool('sort');
+$('pvMode').onchange = () => { clearSecrets(); updateUi(); };
 $('pvRecovery').onchange = updateUi;
 
 // ---- Hamburger menu ----
@@ -742,9 +790,37 @@ drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
 drop.ondragleave = () => drop.classList.remove('over');
 drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); pick(e.dataTransfer.files[0]); };
 fileInput.onchange = () => pick(fileInput.files[0]);
+let chipUrl = null;
+function fmtBytes(n) { return n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
+function renderFileChip(f) {
+  const box = $('fileName'); box.innerHTML = '';
+  if (chipUrl) { URL.revokeObjectURL(chipUrl); chipUrl = null; }
+  if (!f) return;
+  const chip = document.createElement('div'); chip.className = 'file-chip';
+  const icon = document.createElement('div'); icon.className = 'file-icon'; icon.textContent = '\u{1F4C4}';
+  if ((f.type || '').startsWith('image/') || /\.(png|jpe?g|webp|gif|avif|bmp|jxl)$/i.test(f.name)) {
+    const img = document.createElement('img'); chipUrl = URL.createObjectURL(f); img.src = chipUrl; img.alt = 'Preview of ' + f.name;
+    img.onerror = () => img.replaceWith(icon);
+    chip.appendChild(img);
+  } else chip.appendChild(icon);
+  const info = document.createElement('div');
+  const nm = document.createElement('div'); nm.className = 'fc-name'; nm.textContent = '\u2713 ' + f.name;
+  const sz = document.createElement('div'); sz.className = 'fc-size'; sz.textContent = fmtBytes(f.size) + ' \u00B7 selected';
+  info.append(nm, sz);
+  const clr = document.createElement('button'); clr.type = 'button'; clr.className = 'fc-clear'; clr.textContent = '\u2715';
+  clr.title = 'Remove file'; clr.setAttribute('aria-label', 'Remove selected file');
+  clr.onclick = e => { e.stopPropagation(); clearFile(); };
+  chip.append(info, clr); box.appendChild(chip);
+}
+function clearFile() {
+  imageFile = null; metaShownFor = null; $('file').value = ''; renderFileChip(null);
+  $('detectInfo').classList.add('hidden'); $('metaPanel').classList.add('hidden'); $('metaPanel').innerHTML = '';
+  $('result').classList.add('hidden'); status(''); refresh();
+}
 function pick(f) {
   if (!f) return;
-  imageFile = f; $('fileName').textContent = f.name; refresh();
+  imageFile = f; renderFileChip(f); refresh();
+  if (mode === 'scrub') showMetadata(f);
   $('detectInfo').classList.add('hidden');
   detectOnLoad(f);
 }
@@ -1006,6 +1082,196 @@ async function runSort() {
 }
 
 
+
+// ==== META BEGIN (pure) ====
+// Reads common metadata from JPEG, PNG and WebP bytes. Everything is bounds-checked; damaged data yields partial results.
+function metaAscii(b, a, n) { let s = ''; for (let i = a; i < a + n && i < b.length; i++) s += String.fromCharCode(b[i]); return s; }
+function metaClip(v, n = 200) { const s = String(v).replace(/\0+$/, '').trim(); return s.length > n ? s.slice(0, n) + '\u2026' : s; }
+const META_PAD = n => String(n).padStart(2, '0');
+const EXIF_NAMES = {
+  0x010E:['Description','Image description'], 0x010F:['Camera','Camera make'], 0x0110:['Camera','Camera model'],
+  0x0112:['Image','Orientation'], 0x0131:['Software','Software'], 0x0132:['Date','Date modified'],
+  0x013B:['Author','Artist',1], 0x8298:['Author','Copyright'], 0xA430:['Author','Camera owner name',1],
+  0x9C9B:['Description','Title (Windows)'], 0x9C9C:['Description','Comment (Windows)'], 0x9C9D:['Author','Author (Windows)',1],
+  0x9C9E:['Description','Keywords (Windows)'], 0x9C9F:['Description','Subject (Windows)'],
+  0x9003:['Date','Date taken'], 0x9004:['Date','Date digitized'], 0x9010:['Date','Time zone offset'],
+  0x829A:['Camera','Exposure time'], 0x829D:['Camera','F-number'], 0x8827:['Camera','ISO'], 0x920A:['Camera','Focal length'],
+  0xA433:['Camera','Lens make'], 0xA434:['Camera','Lens model'], 0xA431:['Camera','Camera serial number',1],
+  0xA435:['Camera','Lens serial number',1], 0xA420:['Camera','Unique image ID',1], 0x9286:['Description','User comment']
+};
+const EXIF_STRUCT = new Set([0x8769, 0x8825, 0xA005, 0x0201, 0x0202, 0x927C]);
+const ORIENT = ['', 'Normal', 'Mirrored', 'Rotated 180\u00B0', 'Mirrored vertically', 'Mirrored + rotated 90\u00B0', 'Rotated 90\u00B0', 'Mirrored + rotated 270\u00B0', 'Rotated 270\u00B0'];
+
+function parseExif(t, add) {
+  if (t.length < 8) return;
+  const le = t[0] === 0x49 && t[1] === 0x49;
+  if (!le && !(t[0] === 0x4D && t[1] === 0x4D)) return;
+  const dv = new DataView(t.buffer, t.byteOffset, t.byteLength);
+  const u16 = o => dv.getUint16(o, le), u32 = o => dv.getUint32(o, le), i32 = o => dv.getInt32(o, le);
+  const SIZE = { 1:1, 2:1, 3:2, 4:4, 5:8, 6:1, 7:1, 8:2, 9:4, 10:8, 11:4, 12:8 };
+  const visited = new Set();
+  function readIfd(off) {
+    const entries = new Map(); let next = 0;
+    if (!off || off + 2 > t.length || visited.has(off)) return { entries, next };
+    visited.add(off);
+    const n = Math.min(u16(off), 512);
+    for (let k = 0; k < n; k++) {
+      const e = off + 2 + k * 12; if (e + 12 > t.length) break;
+      const tag = u16(e), type = u16(e + 2), count = u32(e + 4), sz = (SIZE[type] || 1) * count;
+      const vo = sz <= 4 ? e + 8 : u32(e + 8);
+      if (sz > t.length || vo + sz > t.length) continue;
+      entries.set(tag, { type, count, vo, sz });
+    }
+    const no = off + 2 + n * 12; if (no + 4 <= t.length) next = u32(no);
+    return { entries, next };
+  }
+  function val(en) {
+    const { type, count, vo, sz } = en, lim = Math.min(count, 16);
+    if (type === 2) return metaClip(metaAscii(t, vo, count));
+    if (type === 3 || type === 8) return count === 1 ? u16(vo) : Array.from({ length: lim }, (_, i) => u16(vo + i * 2));
+    if (type === 4 || type === 9) { const f = type === 4 ? u32 : i32; return count === 1 ? f(vo) : Array.from({ length: lim }, (_, i) => f(vo + i * 4)); }
+    if (type === 5 || type === 10) {
+      const f = type === 5 ? u32 : i32, r = i => { const d = f(vo + i * 8 + 4); return d ? f(vo + i * 8) / d : 0; };
+      return count === 1 ? r(0) : Array.from({ length: lim }, (_, i) => r(i));
+    }
+    if (type === 11) return count === 1 ? dv.getFloat32(vo, le) : Array.from({ length: lim }, (_, i) => dv.getFloat32(vo + i * 4, le));
+    if (type === 12) return count === 1 ? dv.getFloat64(vo, le) : Array.from({ length: lim }, (_, i) => dv.getFloat64(vo + i * 8, le));
+    if (type === 1 || type === 7 || type === 6) return t.subarray(vo, vo + Math.min(sz, 2048));
+    return null;
+  }
+  function fmt(tag, en) {
+    let v = val(en);
+    if (tag >= 0x9C9B && tag <= 0x9C9F && v instanceof Uint8Array) return metaClip(new TextDecoder('utf-16le').decode(v));
+    if (tag === 0x9286 && v instanceof Uint8Array) { const body = v.subarray(8); const txt = metaAscii(body, 0, body.length).replace(/[\0\s]+/g, ' ').trim(); return txt ? metaClip(txt) : ''; }
+    if (v instanceof Uint8Array) return `${v.length} bytes`;
+    if (Array.isArray(v)) v = v[0];
+    if (tag === 0x0112) return ORIENT[v] || String(v);
+    if ((tag === 0x829A || tag === 0x829D || tag === 0x920A) && (typeof v !== 'number' || !isFinite(v) || v <= 0)) return String(v);
+    if (tag === 0x829A) return v > 0 && v < 1 ? `1/${Math.round(1 / v)} s` : `${+v.toFixed(2)} s`;
+    if (tag === 0x829D) return 'f/' + (+v).toFixed(1);
+    if (tag === 0x920A) return `${+(+v).toFixed(1)} mm`;
+    return typeof v === 'number' ? String(+v.toFixed(4)) : String(v ?? '');
+  }
+  let other = 0;
+  function walk(entries) {
+    for (const [tag, en] of entries) {
+      if (EXIF_STRUCT.has(tag)) continue;
+      const def = EXIF_NAMES[tag];
+      if (!def) { other++; continue; }
+      const v = fmt(tag, en); if (v === '' || v == null) continue;
+      add(def[0], def[1], v, !!def[2]);
+    }
+  }
+  const ifd0 = readIfd(u32(4));
+  walk(ifd0.entries);
+  const exifPtr = ifd0.entries.get(0x8769);
+  if (exifPtr) walk(readIfd(val(exifPtr)).entries);
+  const gpsPtr = ifd0.entries.get(0x8825);
+  if (gpsPtr) {
+    const g = readIfd(val(gpsPtr)).entries, get = k => g.has(k) ? val(g.get(k)) : null;
+    const dms = a => Array.isArray(a) ? a[0] + (a[1] || 0) / 60 + (a[2] || 0) / 3600 : null;
+    const lat = dms(get(2)), lon = dms(get(4));
+    if (lat != null && lon != null) {
+      const la = (String(get(1)).toUpperCase().startsWith('S') ? -1 : 1) * lat, lo = (String(get(3)).toUpperCase().startsWith('W') ? -1 : 1) * lon;
+      add('Location', 'GPS location', `${la.toFixed(6)}, ${lo.toFixed(6)}`, true);
+    }
+    const alt = get(6); if (typeof alt === 'number') { const ref = get(5); add('Location', 'GPS altitude', `${(ref instanceof Uint8Array && ref[0] === 1 ? -alt : alt).toFixed(1)} m`, true); }
+    const gd = get(0x1D); if (gd) add('Location', 'GPS date', gd, true);
+    const gOther = [...g.keys()].filter(k => ![0, 1, 2, 3, 4, 5, 6, 0x1D].includes(k)).length;
+    if (!(lat != null && lon != null) && g.size) add('Location', 'GPS data', `${g.size} field${g.size === 1 ? '' : 's'}`, true);
+    else other += gOther;
+  }
+  const ifd1 = readIfd(ifd0.next);
+  if (ifd1.entries.has(0x0202)) add('Thumbnail', 'Embedded thumbnail', `${(val(ifd1.entries.get(0x0202)) || 0).toLocaleString()} bytes`);
+  else if (ifd1.entries.size) add('Thumbnail', 'Second image directory', `${ifd1.entries.size} fields`);
+  if (other) add('EXIF', 'Other EXIF fields', String(other));
+}
+
+function readXmp(text, add) {
+  add('XMP', 'XMP packet', `${text.length.toLocaleString()} characters`);
+  const FIELDS = [
+    ['xmp:CreatorTool','Software','Creator tool (XMP)'], ['xmp:CreateDate','Date','Created (XMP)'], ['xmp:ModifyDate','Date','Modified (XMP)'],
+    ['photoshop:DateCreated','Date','Date created (XMP)'], ['photoshop:City','Location','City (XMP)',1], ['photoshop:State','Location','State/province (XMP)',1],
+    ['photoshop:Country','Location','Country (XMP)',1], ['Iptc4xmpCore:Location','Location','Location (XMP)',1],
+    ['exif:GPSLatitude','Location','GPS latitude (XMP)',1], ['exif:GPSLongitude','Location','GPS longitude (XMP)',1],
+    ['tiff:Make','Camera','Camera make (XMP)'], ['tiff:Model','Camera','Camera model (XMP)'],
+    ['aux:SerialNumber','Camera','Camera serial number (XMP)',1], ['exifEX:BodySerialNumber','Camera','Camera serial number (XMP)',1],
+    ['dc:creator','Author','Creator (XMP)',1], ['dc:rights','Author','Rights (XMP)'], ['dc:description','Description','Description (XMP)']
+  ];
+  for (const [tag, group, name, sens] of FIELDS) {
+    const esc = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const m = text.match(new RegExp(esc + '\\s*=\\s*"([^"]*)"')) || text.match(new RegExp('<' + esc + '(?:\\s[^>]*)?>([\\s\\S]*?)</' + esc + '>'));
+    if (m) { const v = metaClip(m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')); if (v) add(group, name, v, !!sens); }
+  }
+}
+
+function readMetadata(bytes) {
+  const items = [];
+  const add = (group, name, value, sensitive = false) => items.push({ group, name, value: String(value), sensitive: !!sensitive });
+  const b = bytes; let format = 'unknown', inspected = false;
+  try {
+    if (b.length > 3 && b[0] === 0xFF && b[1] === 0xD8) {
+      format = 'JPEG'; inspected = true;
+      let p = 2, icc = false;
+      while (p + 4 <= b.length) {
+        if (b[p] !== 0xFF) break;
+        const m = b[p + 1];
+        if (m === 0xFF) { p++; continue; }
+        if (m === 0xD9 || m === 0xDA) break;
+        if ((m >= 0xD0 && m <= 0xD7) || m === 0x01) { p += 2; continue; }
+        const len = (b[p + 2] << 8) | b[p + 3], st = p + 4, en = p + 2 + len;
+        if (len < 2 || en > b.length) break;
+        if (m === 0xE1 && metaAscii(b, st, 6) === 'Exif\0\0') parseExif(b.subarray(st + 6, en), add);
+        else if (m === 0xE1 && metaAscii(b, st, 29) === 'http://ns.adobe.com/xap/1.0/\0') readXmp(new TextDecoder().decode(b.subarray(st + 29, en)), add);
+        else if (m === 0xE1 && metaAscii(b, st, 34) === 'http://ns.adobe.com/xmp/extension/') add('XMP', 'Extended XMP', `${len - 2} bytes`);
+        else if (m === 0xED) add('IPTC', 'Photoshop / IPTC block', `${(len - 2).toLocaleString()} bytes`, true);
+        else if (m === 0xE2 && metaAscii(b, st, 12) === 'ICC_PROFILE\0') { if (!icc) { add('Color', 'ICC color profile', 'present'); icc = true; } }
+        else if (m === 0xFE) add('Comment', 'JPEG comment', metaClip(metaAscii(b, st, len - 2)));
+        else if (m >= 0xE1 && m <= 0xEF && m !== 0xEE) add('Other', `APP${m - 0xE0} segment`, `${(len - 2).toLocaleString()} bytes`);
+        p = en;
+      }
+    } else if (b.length > 8 && b[0] === 0x89 && metaAscii(b, 1, 3) === 'PNG') {
+      format = 'PNG'; inspected = true;
+      let p = 8;
+      while (p + 12 <= b.length) {
+        const len = ((b[p] << 24) | (b[p + 1] << 16) | (b[p + 2] << 8) | b[p + 3]) >>> 0, type = metaAscii(b, p + 4, 4), st = p + 8, en = st + len;
+        if (en + 4 > b.length) break;
+        const d = b.subarray(st, en);
+        if (type === 'tEXt' || type === 'zTXt' || type === 'iTXt') {
+          const z = d.indexOf(0), key = metaAscii(d, 0, z < 0 ? d.length : z);
+          let v;
+          if (type === 'tEXt') v = metaAscii(d, z + 1, d.length - z - 1);
+          else if (type === 'zTXt') v = '(compressed text)';
+          else { const l1 = d.indexOf(0, z + 3), l2 = d.indexOf(0, l1 + 1); v = d[z + 1] ? '(compressed text)' : new TextDecoder().decode(d.subarray(l2 + 1)); }
+          if (key === 'XML:com.adobe.xmp' && !v.startsWith('(')) readXmp(v, add);
+          else if (/^Raw profile type (exif|APP1)/i.test(key)) add('EXIF', 'EXIF (raw text profile)', `${len.toLocaleString()} bytes`);
+          else add('Text', key || 'Text chunk', metaClip(v), /author|artist|owner|creator|location|gps|serial|e-?mail/i.test(key));
+        } else if (type === 'eXIf') parseExif(d, add);
+        else if (type === 'tIME' && len >= 7) add('Date', 'Last modified (PNG tIME)', `${(d[0] << 8) | d[1]}-${META_PAD(d[2])}-${META_PAD(d[3])} ${META_PAD(d[4])}:${META_PAD(d[5])}:${META_PAD(d[6])}`);
+        else if (type === 'iCCP') add('Color', 'ICC color profile', metaAscii(d, 0, Math.max(0, d.indexOf(0))) || 'present');
+        else if (type === 'IEND') break;
+        p = en + 4;
+      }
+    } else if (b.length > 12 && metaAscii(b, 0, 4) === 'RIFF' && metaAscii(b, 8, 4) === 'WEBP') {
+      format = 'WebP'; inspected = true;
+      let p = 12;
+      while (p + 8 <= b.length) {
+        const id = metaAscii(b, p, 4), len = (b[p + 4] | (b[p + 5] << 8) | (b[p + 6] << 16) | (b[p + 7] << 24)) >>> 0, st = p + 8, en = st + len;
+        if (en > b.length) break;
+        const d = b.subarray(st, en);
+        if (id === 'EXIF') parseExif(metaAscii(d, 0, 6) === 'Exif\0\0' ? d.subarray(6) : d, add);
+        else if (id === 'XMP ') readXmp(new TextDecoder().decode(d), add);
+        else if (id === 'ICCP') add('Color', 'ICC color profile', 'present');
+        p = en + (len & 1);
+      }
+    } else if (metaAscii(b, 0, 3) === 'GIF') format = 'GIF';
+    else if (metaAscii(b, 4, 8) === 'ftypavif' || metaAscii(b, 4, 8) === 'ftypheic') format = 'AVIF/HEIC';
+    else if ((b[0] === 0xFF && b[1] === 0x0A) || metaAscii(b, 4, 4) === 'JXL ') format = 'JPEG XL';
+  } catch (e) { /* damaged file: return whatever was read */ }
+  return { format, inspected, items };
+}
+// ==== META END ====
+
 // ==== IMGSTEGO BEGIN (pure) ====
 // Packet: "PVST" | version(1) | length(uint32 BE) | CRC-32(uint32 BE) | UTF-8 text,
 // written MSB-first into the lowest bit of R, G, B of each pixel in row-major order.
@@ -1055,6 +1321,46 @@ async function updateStegoCapacity() {
   } catch (e) { $('stegoCapacity').textContent = 'Capacity unavailable for this image.'; }
 }
 
+
+async function showMetadata(f) {
+  metaShownFor = f;
+  const panel = $('metaPanel');
+  panel.innerHTML = '<div class="note">Reading metadata\u2026</div>'; panel.classList.remove('hidden');
+  let res;
+  try { res = readMetadata(new Uint8Array(await f.arrayBuffer())); } catch (e) { res = { format: 'unknown', inspected: false, items: [] }; }
+  if (f !== imageFile || mode !== 'scrub') return;
+  panel.innerHTML = '';
+  const h = document.createElement('h4'); h.textContent = 'Metadata in the selected file';
+  const badge = document.createElement('span');
+  if (!res.inspected) { badge.className = 'meta-badge unk'; badge.textContent = 'Not inspected'; }
+  else if (res.items.length) { badge.className = 'meta-badge has'; badge.textContent = `${res.items.length} item${res.items.length === 1 ? '' : 's'} found`; }
+  else { badge.className = 'meta-badge none'; badge.textContent = 'None found'; }
+  h.appendChild(badge); panel.appendChild(h);
+  if (!res.inspected) {
+    const n = document.createElement('div'); n.className = 'note';
+    n.textContent = `PixelVeil can list metadata for JPEG, PNG and WebP files. This ${res.format === 'unknown' ? 'file type' : res.format + ' file'} wasn't inspected, but scrubbing still writes a fresh image without it.`;
+    panel.appendChild(n); return;
+  }
+  if (!res.items.length) {
+    const n = document.createElement('div'); n.className = 'note';
+    n.textContent = `No EXIF, GPS, XMP, IPTC, text or comment metadata was found in this ${res.format}.`;
+    panel.appendChild(n); return;
+  }
+  const table = document.createElement('table');
+  for (const it of res.items) {
+    const tr = document.createElement('tr'); if (it.sensitive) tr.className = 'sensitive';
+    const a = document.createElement('td'), v = document.createElement('td');
+    a.textContent = it.name; a.title = it.group; v.textContent = it.value;
+    tr.append(a, v); table.appendChild(tr);
+  }
+  panel.appendChild(table);
+  if (res.items.some(x => x.sensitive)) {
+    const n = document.createElement('div'); n.className = 'note'; n.style.marginTop = '8px';
+    n.textContent = 'Highlighted items can identify you, your device, or where the photo was taken.';
+    panel.appendChild(n);
+  }
+}
+
 async function runScrub() {
   const { fmt, lossyOriginal } = resolveFormat();
   status('Reading image…'); await tick();
@@ -1068,6 +1374,10 @@ async function runScrub() {
     outIsImage: true, dlUrl: url, dlName: `${stem(imageFile.name)}.clean.${ext}` });
   let msg = `Done. Saved as a fresh ${LABEL[ext]} (lossless${notes.length ? ', ' + notes.join('; ') : ''}); no metadata from the original was copied.`;
   if (lossyOriginal) msg += ' The original format is lossy, so PNG was used (the file may be larger than the original).';
+  try {
+    const chk = readMetadata(new Uint8Array(await blob.arrayBuffer()));
+    if (chk.inspected) msg += chk.items.length ? ' Note: the new file still contains: ' + chk.items.map(x => x.name).join(', ') + '.' : ' Verified: the new file contains no metadata.';
+  } catch (e) {}
   status(msg, 'ok');
 }
 
@@ -1105,6 +1415,21 @@ $('run').onclick = async () => {
 // ============ RECOVER (dictionary attack against your own forgotten password) ============
 function recoverStatus(msg, cls = '') { const s = $('recoverProgressText'); s.textContent = msg; s.className = 'note' + (cls ? ' ' + cls : ''); }
 
+// Slow recovery: common human variations of each password (capitalisation, simple letter swaps, typical endings).
+function passwordVariations(pw) {
+  const out = new Set();
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const leet = s => s.replace(/[aoeis]/gi, c => ({ a:'@', o:'0', e:'3', i:'1', s:'$' })[c.toLowerCase()]);
+  const lower = pw.toLowerCase();
+  const bases = [pw, lower, pw.toUpperCase(), cap(lower), leet(lower), cap(leet(lower))];
+  const yr = new Date().getFullYear();
+  const suffixes = ['', '1', '12', '123', '1234', '!', '1!', '123!', '?', '#', String(yr), String(yr - 1), String(yr - 2), String(yr).slice(2), String(yr - 1).slice(2)];
+  for (const b of bases) for (const s of suffixes) out.add(b + s);
+  out.add([...pw].reverse().join(''));
+  out.delete(pw);
+  return out;
+}
+
 async function gatherCandidates() {
   const sources = [];
   if ($('useBuiltin').checked) sources.push(BUILTIN_PASSWORDS);
@@ -1115,14 +1440,18 @@ async function gatherCandidates() {
     const text = await f.text();
     sources.push(text.split('\n').map(s => s.trim()).filter(Boolean));
   }
-  return buildDictionary(sources);
+  const base = buildDictionary(sources);
+  if (!$('swSlow').checked) return base;
+  const seen = new Set(base), extra = [];
+  for (const pw of base) for (const v of passwordVariations(pw)) if (!seen.has(v)) { seen.add(v); extra.push(v); }
+  return base.concat(extra);   // exact passwords first, then variations
 }
 
 $('useBuiltin').onchange = $('customPw').oninput = $('dictFile').onchange = updateDictSummary;
 async function updateDictSummary() {
   const list = await gatherCandidates();
   $('dictSummary').textContent = list.length
-    ? `${list.length.toLocaleString()} password${list.length === 1 ? '' : 's'} to try.`
+    ? `${list.length.toLocaleString()} password${list.length === 1 ? '' : 's'} to try${$('swSlow').checked ? ' (including variations)' : ''}.`
     : 'No passwords yet — check the built-in list, type some, or choose a file.';
 }
 updateDictSummary();
