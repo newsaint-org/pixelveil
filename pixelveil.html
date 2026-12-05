@@ -52,6 +52,9 @@
   .cand-grid img { width:100%; display:block; aspect-ratio:1/1; object-fit:cover; background:repeating-conic-gradient(#8883 0 25%, transparent 0 50%) 0 0/16px 16px; }
   .cand-grid figcaption { padding:6px 8px; font-size:12px; color:var(--muted); }
   .cand-grid button { width:100%; border:0; background:var(--accent); color:#fff; padding:8px; font:inherit; font-size:12px; cursor:pointer; border-radius:0 0 8px 8px; }
+  .linklike { background:none; border:0; color:var(--accent); font:inherit; font-size:13px; font-weight:600; cursor:pointer; padding:4px 0; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  #genPreview { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:15px; letter-spacing:.02em; word-break:break-all; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
 </style>
 </head>
 <body>
@@ -95,6 +98,24 @@
     <div id="confirmWrap">
       <label for="pw2">Confirm password <span class="note">(a typo here means the image can't be recovered)</span></label>
       <input id="pw2" type="password" autocomplete="off">
+    </div>
+
+    <div id="genWrap" class="hidden">
+      <button type="button" id="genToggle" class="linklike">Generate a random password instead ▾</button>
+      <div id="genPanel" class="hidden">
+        <label for="genLength" style="margin-top:10px">Length: <span id="genLengthVal">20</span></label>
+        <input type="range" id="genLength" min="4" max="64" value="20">
+        <label class="check-row"><input type="checkbox" id="genUpper" checked><span class="note">Uppercase (A–Z)</span></label>
+        <label class="check-row"><input type="checkbox" id="genLower" checked><span class="note">Lowercase (a–z)</span></label>
+        <label class="check-row"><input type="checkbox" id="genDigits" checked><span class="note">Digits (0–9)</span></label>
+        <label class="check-row"><input type="checkbox" id="genSpecial" checked><span class="note">Special characters (!@#…)</span></label>
+        <button type="button" id="genRun" class="go">Generate &amp; fill in</button>
+        <div id="genResult" class="hidden" style="margin-top:10px">
+          <div id="genPreview"></div>
+          <button type="button" id="genCopy" class="linklike" style="margin-top:6px">Copy to clipboard</button>
+          <div class="note" style="margin-top:6px">Shown once, here, so you can save it — PixelVeil never stores it.</div>
+        </div>
+      </div>
     </div>
     </div>
 
@@ -475,6 +496,50 @@ function buildDictionary(lists, cap = 50000) {
   }
   return out;
 }
+
+
+// ============ PASSWORD GENERATOR ============
+// Unbiased integer in [0, n) using crypto.getRandomValues with rejection sampling
+// (same technique as the scramble permutation, just a single random uint32 at a time).
+function secureRandomInt(n) {
+  if (!(n > 0)) throw new Error('n must be positive');
+  const limit = Math.floor(4294967296 / n) * n;
+  const buf = new Uint32Array(1);
+  let v;
+  do { crypto.getRandomValues(buf); v = buf[0]; } while (v >= limit);
+  return v % n;
+}
+
+const PW_CHARSETS = {
+  upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+  lower: 'abcdefghijklmnopqrstuvwxyz',
+  digits: '0123456789',
+  special: '!@#$%^&*()-_=+[]{};:,.<>/?~'
+};
+
+// Generates a random password from the selected character classes, guaranteeing at
+// least one character from each selected class is present (when length allows it).
+function generatePassword({ length = 20, upper = true, lower = true, digits = true, special = true } = {}) {
+  const classes = [];
+  if (upper) classes.push('upper');
+  if (lower) classes.push('lower');
+  if (digits) classes.push('digits');
+  if (special) classes.push('special');
+  if (!classes.length) throw new Error('Pick at least one character type.');
+  if (!(length >= 1)) throw new Error('Length must be at least 1.');
+
+  const pool = classes.map(c => PW_CHARSETS[c]).join('');
+  const chars = new Array(length);
+  for (let i = 0; i < length; i++) chars[i] = pool[secureRandomInt(pool.length)];
+
+  if (length >= classes.length) {
+    for (const cls of classes) {
+      const set = PW_CHARSETS[cls];
+      if (!chars.some(c => set.includes(c))) chars[secureRandomInt(length)] = set[secureRandomInt(set.length)];
+    }
+  }
+  return chars.join('');
+}
 </script>
 
 <!-- ============ Image encoders (JPEG XL + WebP, lossless), bundled so no network is needed ============ -->
@@ -536,6 +601,8 @@ function updateUi() {
   $('recoverSection').classList.toggle('hidden', !recover);
   $('sortSection').classList.toggle('hidden', !sort);
   $('confirmWrap').classList.toggle('hidden', !hide);
+  $('genWrap').classList.toggle('hidden', !hide);
+  if (!hide) { $('genPanel').classList.add('hidden'); $('genToggle').textContent = 'Generate a random password instead \u25BE'; }
   // output format: needed whenever the result is an image we encode ourselves
   const needsFmt = hide || (reveal && !enc) || sort || (recover && (method === 'scramble' || $('tryBoth').checked));
   $('fmtWrap').classList.toggle('hidden', !needsFmt);
@@ -583,6 +650,31 @@ function pick(f) {
   detectOnLoad(f);
 }
 $('pw').oninput = refresh;
+
+$('genToggle').onclick = () => {
+  const show = $('genPanel').classList.contains('hidden');
+  $('genPanel').classList.toggle('hidden', !show);
+  $('genToggle').textContent = (show ? 'Hide generator \u25B4' : 'Generate a random password instead \u25BE');
+};
+$('genLength').oninput = () => { $('genLengthVal').textContent = $('genLength').value; };
+$('genRun').onclick = () => {
+  try {
+    const pw = generatePassword({
+      length: Number($('genLength').value),
+      upper: $('genUpper').checked, lower: $('genLower').checked,
+      digits: $('genDigits').checked, special: $('genSpecial').checked
+    });
+    $('pw').value = pw; $('pw2').value = pw;
+    $('pw').dispatchEvent(new Event('input', { bubbles: true }));
+    $('genPreview').textContent = pw;
+    $('genResult').classList.remove('hidden');
+  } catch (e) { $('genPreview').textContent = e.message; $('genResult').classList.remove('hidden'); }
+};
+$('genCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('genPreview').textContent); $('genCopy').textContent = 'Copied!'; }
+  catch (e) { $('genCopy').textContent = 'Could not copy \u2014 select the text above manually'; }
+  setTimeout(() => { $('genCopy').textContent = 'Copy to clipboard'; }, 2000);
+};
 
 // Best-effort, non-blocking: does this look scrambled/random, or like an ordinary photo?
 // Purely informational; failures (unreadable file, exotic format) are ignored.
