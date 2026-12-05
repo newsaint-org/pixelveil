@@ -7,6 +7,14 @@ _Created with the use of generative AI._
 
 ---
 
+# License Disclaimer
+
+This repository is dedicated to the public domain under the CC0 1.0 Universal license. However, this license applies only to the original work contained in this repository. Third-party libraries, dependencies, and other incorporated components may be subject to their own licenses and restrictions.
+
+Before using, copying, modifying, or redistributing this project, please review the applicable licenses of all third-party components. CC0 does not override or grant additional rights to materials owned by others.
+
+---
+
 # Part A: Summary
 
 ## A.1 What PixelVeil is
