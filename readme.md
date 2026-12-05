@@ -1,10 +1,9 @@
 # PixelVeil: Summary and File Format Specification
 
-_Covers PixelVeil 1.1 · data format v1 · companion script `decrypt.py`_
+_Covers PixelVeil v1.1 · data format v1 · companion script `decrypt.py`_
+_Created with the use of generative AI._
 
-This document replaces the earlier `PIXELVEIL_SUMMARY.md` and `PIXELVEIL_FORMAT.md`. Part A summarises what PixelVeil is and does. Part B specifies every format PixelVeil writes in enough detail to re-implement recovery from scratch, so hidden data stays recoverable even if the HTML page is lost.
-
-Nothing changed in how **Encrypt** and **Scramble** store data between v1.0 and v1.1. Images made with any earlier version are still read the same way.
+**Part A** summarises what _PixelVeil_ is and does. **Part B** specifies how _PixelVeil_ works in enough detail to re-implement recovery from scratch, so hidden data stays recoverable even if the HTML page is lost.
 
 ---
 
@@ -12,7 +11,7 @@ Nothing changed in how **Encrypt** and **Scramble** store data between v1.0 and 
 
 ## A.1 What PixelVeil is
 
-PixelVeil is a single self-contained HTML file (about 2.5 MB, no build step, no server) of private image tools. Everything, including the PNG, WebP, JPEG XL and Argon2 code, runs locally in the browser. Nothing is uploaded, there is no telemetry, and it works offline.
+PixelVeil is a single self-contained HTML file containing a selection of local image manipulation tools. Everything runs locally in the browser. Nothing is uploaded, there is no telemetry, and it works completely offline.
 
 ## A.2 Tools
 
@@ -62,7 +61,7 @@ Every hiding feature needs the carrier to stay **strictly lossless**. Re-saving 
 
 ## A.6 Companion recovery kit
 
-- **`PIXELVEIL.md`** (this file): summary and full specification.
+- **`readme.md`** (this file): summary and full specification.
 - **`decrypt.py`**: standalone Python implementation. Dependencies: `pip install pillow cryptography argon2-cffi`. Argon2 is only needed for Encrypt and password-protected steganography.
 
 | Command | Purpose |
@@ -254,7 +253,7 @@ body   a0a1a2a3a4a5a6a7a8a9aaabacadaeaf  b0b1b2b3b4b5b6b7b8b9babb  e9e18f29a27d8
 packet 50565354 02 0000002e 1f1ee699 <body>
 ```
 
-PixelVeil 1.1 extracts "hi" from a 16×16 carrier made from this packet.
+PixelVeil v1.1 extracts "hi" from a 16×16 carrier made from this packet.
 
 ## B.7 Other behaviour (not needed for recovery)
 
@@ -319,7 +318,3 @@ Uses Web Crypto `SHA-1`, `SHA-256` or `SHA-512` over the whole file. A pasted ch
 | 0.9 | Metadata viewer; Fast/Slow recovery; file preview chip; passwords cleared on tool change. |
 | 1.0 | Responsive option grid with segmented controls; About page; AI credit. |
 | 1.1 | Password-protected steganography (v2 packets); Redact; Bit Viewer; Checksum; password strength meter; batch metadata scrubbing to ZIP; compact Encrypt PNG writer restored. |
-
----
-
-_Created with the use of generative AI._
