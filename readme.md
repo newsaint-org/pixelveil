@@ -1,13 +1,12 @@
-# PixelVeil: Summary and File Format Specification
+# PixelVeil: Private image tools that run entirely in your browser
 
-_Covers PixelVeil v1.1 · data format v1 · companion script `decrypt.py`_
-_Created with the use of generative AI._
+_Created for fun with the use of generative AI._
 
-**Part A** summarises what _PixelVeil_ is and does. **Part B** specifies how _PixelVeil_ works in enough detail to re-implement recovery from scratch, so hidden data stays recoverable even if the HTML page is lost.
+<img width="600" height="600" alt="Screenshot of PixelVeil v1.3" src="https://github.com/user-attachments/assets/8bc271bd-3a70-4b2e-bb46-146e5ad37b71" />
 
 ---
 
-# License Disclaimer
+## License Disclaimer
 
 This repository is dedicated to the public domain under the CC0 1.0 Universal license. However, this license applies only to the original work contained in this repository. Third-party libraries, dependencies, and other incorporated components may be subject to their own licenses and restrictions.
 
@@ -15,13 +14,13 @@ Before using, copying, modifying, or redistributing this project, please review 
 
 ---
 
-# Part A: Summary
+## Part A: Summary
 
-## A.1 What PixelVeil is
+### A.1 What PixelVeil is
 
 PixelVeil is a single self-contained HTML file containing a selection of local image manipulation tools. Everything runs locally in the browser. Nothing is uploaded, there is no telemetry, and it works completely offline.
 
-## A.2 Tools
+### A.2 Tools
 
 The ☰ menu groups the tools:
 
@@ -36,7 +35,7 @@ The ☰ menu groups the tools:
 | More | **Fun** | Sorts pixels by brightness, hue or a channel. | No (one-way) |
 | More | **About** | Explanations, and the note "Created with the use of generative AI." | — |
 
-## A.3 Interface
+### A.3 Interface
 
 - **Options:** two-way choices are segmented buttons laid out in a responsive grid. On desktop they sit in equal columns; below about 520 px they stack into one column. Each option has a short hint underneath. Choices that don't apply (for example Recovery while in Hide mode) are greyed out rather than hidden, so the layout doesn't shift.
 - **Selected file:** shown as a thumbnail with the filename, size and a ✕ to remove it.
@@ -44,7 +43,7 @@ The ☰ menu groups the tools:
 - **Password strength meter:** appears under the Scrambler's Hide password and the Steganography password (see B.7.4).
 - **Password generator:** produces a random password of 4–64 characters from the classes you choose, unbiased via rejection sampling.
 
-## A.4 Security properties at a glance
+### A.4 Security properties at a glance
 
 | Feature | Confidential? | Tamper/wrong-password detection |
 |---|---|---|
@@ -57,7 +56,7 @@ The ☰ menu groups the tools:
 
 Every hiding feature needs the carrier to stay **strictly lossless**. Re-saving as JPEG, resizing, cropping, editing, or uploading to a site that recompresses images permanently destroys the hidden data.
 
-## A.5 Output formats
+### A.5 Output formats
 
 - **Same as original** keeps PNG, WebP and JPEG XL. Lossy originals (JPEG, AVIF, GIF…) are saved as lossless PNG.
 - **WebP** (lossless) and **JPEG XL** (lossless, bundled encoder). JPEG XL can only be read back in browsers with native support. Otherwise PixelVeil says so, and falls back to PNG if encoding fails.
@@ -67,7 +66,7 @@ Every hiding feature needs the carrier to stay **strictly lossless**. Re-saving 
 
 > **Fixed in 1.1:** from v0.6 to v1.0 a naming clash disabled the compact PNG writer, so Encrypt output silently used the browser's encoder (about 15% larger). Files from those versions are valid and decrypt exactly. Version 1.1 restores the compact writer.
 
-## A.6 Companion recovery kit
+### A.6 Companion recovery kit
 
 - **`readme.md`** (this file): summary and full specification.
 - **`decrypt.py`**: standalone Python implementation. Dependencies: `pip install pillow cryptography argon2-cffi`. Argon2 is only needed for Encrypt and password-protected steganography.
@@ -82,14 +81,14 @@ Every hiding feature needs the carrier to stay **strictly lossless**. Re-saving 
 
 If `-p` is omitted, the script prompts for the password, which keeps it out of shell history. The v1.0 form `decrypt.py IMAGE PASSWORD` still works. Recovered filenames are stripped of directory parts and unsafe characters before writing.
 
-## A.7 Testing approach
+### A.7 Testing approach
 
 - **Browser:** every feature was tested end to end in headless Chromium driving the shipped HTML at desktop (1280 px) and phone (390 px) widths: uploads, clicks, downloads and pixel-level checks.
 - **Pure functions:** tested in Node, including round-trips and fuzzing (1,500 corrupted files through the metadata reader with no crashes).
 - **Python kit:** checked against files produced by the live page: Encrypt (with a Unicode password typed in a different normalisation form), Scramble, and protected and unprotected steganography. Recovery variations were confirmed identical to the JavaScript, including order.
 - **Argon2:** PixelVeil's in-browser Argon2id reproduces the published vector in §B.6.1.
 
-## A.8 Known limitations
+### A.8 Known limitations
 
 - Hidden data does not survive any lossy step (see A.4).
 - Scramble and unprotected steganography are not secure.
@@ -100,9 +99,9 @@ If `-p` is omitted, the script prompts for the password, which keeps it out of s
 
 ---
 
-# Part B: Format specification
+## Part B: Format specification
 
-## B.1 Conventions used throughout
+### B.1 Conventions used throughout
 
 - **Lossless carrier:** only decoded pixel values matter. The container (PNG, WebP or JPEG XL) is irrelevant as long as it is lossless. PixelVeil writes no headers, magic bytes or metadata into the file for Encrypt or Scramble.
 - **Pixel order:** row-major, top row first, left to right. Pixel `i` of a `w`×`h` image is at `x = i % w`, `y = i // w` (as `ImageData` and Pillow's `.tobytes()` lay it out).
@@ -110,9 +109,9 @@ If `-p` is omitted, the script prompts for the password, which keeps it out of s
 - **Passwords:** Unicode **NFKC**-normalised, then UTF-8 encoded, everywhere.
 - **Integers:** big-endian unless stated otherwise.
 
-## B.2 Scrambler › Encrypt
+### B.2 Scrambler › Encrypt
 
-### B.2.1 Pixel stream layout
+#### B.2.1 Pixel stream layout
 
 ```
 offset  length   content
@@ -123,7 +122,7 @@ offset  length   content
 
 The plaintext is exactly `N − 28 − 16` bytes: the envelope (B.2.4) followed by zero padding. The encoder picks a rectangle near the original's aspect ratio that is just large enough. Everything after the salt and nonce, padding included, is authenticated ciphertext.
 
-### B.2.2 Key derivation
+#### B.2.2 Key derivation
 
 ```
 key = Argon2id(password = NFKC→UTF-8, salt = 16 salt bytes,
@@ -131,11 +130,11 @@ key = Argon2id(password = NFKC→UTF-8, salt = 16 salt bytes,
                memory = 65536 KiB (64 MiB), hashLength = 32)
 ```
 
-### B.2.3 Decryption
+#### B.2.3 Decryption
 
 `plaintext = AES-256-GCM-Decrypt(key, nonce, ciphertext‖tag, AAD = none)`. A tag failure means a wrong password, a Scramble image, or altered pixels. It is never a guess.
 
-### B.2.4 Envelope
+#### B.2.4 Envelope
 
 ```
 offset              length     content
@@ -147,7 +146,7 @@ offset              length     content
 6+nameLen+fileLen   rest       zero padding: discard
 ```
 
-## B.3 Scrambler › Scramble
+### B.3 Scrambler › Scramble
 
 Scramble only reorders pixels, so there is no way to verify a password. See B.5 for the heuristic.
 
@@ -157,16 +156,16 @@ Scramble only reorders pixels, so there is no way to verify a password. See B.5 
 4. **Permutation (Fisher–Yates):** `p = [0..n-1]` with `n = w*h`. For `i` from `n−1` down to `1`: `j = rand(i+1)`, then swap `p[i]` and `p[j]`.
 5. **Apply and invert:** `scrambled[i] = original[p[i]]`, so `restored[p[i]] = scrambled[i]`.
 
-## B.4 Steganography
+### B.4 Steganography
 
-### B.4.1 Bit placement
+#### B.4.1 Bit placement
 
 The packet (B.4.2) is written MSB-first into the least significant bit of the **R, G, B** channels in RGB-stream order: packet bit `k` (bit `7 − (k mod 8)` of byte `k div 8`) goes into the LSB of `stream[k]`, which is pixel `k div 3`, channel `k mod 3`. Alpha is not used. Before embedding, the cover image is flattened onto white, so every pixel is opaque. The output is always PNG.
 
 - **Capacity:** `floor(w*h*3 / 8) − 13` bytes of body.
 - **Protected messages:** the usable text capacity is a further 44 bytes smaller.
 
-### B.4.2 Packet
+#### B.4.2 Packet
 
 ```
 offset  length   content
@@ -179,7 +178,7 @@ offset  length   content
 
 Readers must reject the image if the magic is wrong, the version is not 1 or 2, `bodyLen` exceeds capacity, or the CRC doesn't match.
 
-### B.4.3 Body
+#### B.4.3 Body
 
 - **Version 1:** UTF-8 text.
 - **Version 2:**
@@ -197,7 +196,7 @@ Readers must reject the image if the magic is wrong, the version is not 1 or 2, 
 
   The CRC detects accidental damage; the GCM tag proves the password.
 
-## B.5 Smoothness heuristic (informational)
+### B.5 Smoothness heuristic (informational)
 
 ```
 score = mean |luma(p) − luma(right neighbour)|  ÷  mean |luma(a) − luma(b)| over random pairs a, b
@@ -214,18 +213,18 @@ Sampling is capped at 60,000 pairs of each kind.
 
 It is a hint for a human, not a proof. Encrypt never needs it.
 
-## B.6 Test vectors
+### B.6 Test vectors
 
 `decrypt.py selftest` checks all of these. They were computed by the shipped implementation and cross-checked independently.
 
-### B.6.1 Argon2id
+#### B.6.1 Argon2id
 
 ```
 password "correct horse battery staple", salt 000102030405060708090a0b0c0d0e0f
 → 0d1a3c6523c8f06e4e0af9c515aa5b5448cfebd6838f2d52c3d8b6ef8ddc3c2e
 ```
 
-### B.6.2 Scramble (w = 4, h = 3)
+#### B.6.2 Scramble (w = 4, h = 3)
 
 ```
 password "correct horse battery staple"
@@ -236,7 +235,7 @@ ChaCha words [1549727634, 1042463194, 3524311180, 4041291525, 2765598132, 172452
 permutation  [1, 7, 5, 8, 9, 2, 10, 4, 11, 0, 3, 6]
 ```
 
-### B.6.3 Encrypt (fixed salt and nonce; 5×4 image, 60 bytes)
+#### B.6.3 Encrypt (fixed salt and nonce; 5×4 image, 60 bytes)
 
 ```
 password "hunter2", file "a.txt" containing 68690a ("hi\n")
@@ -247,13 +246,13 @@ ciphertext+tag 808d9dc087156a8013dc4027c197128b81a192618c3ef7655234065998ecbbe9
 
 The stream is salt ‖ nonce ‖ ciphertext. Decrypting must yield name `a.txt` and content `hi\n`.
 
-### B.6.4 Steganography, version 1 (text "hi")
+#### B.6.4 Steganography, version 1 (text "hi")
 
 ```
 packet 50565354 01 00000002 d8932aac 6869
 ```
 
-### B.6.5 Steganography, version 2 (text "hi", password "hunter2")
+#### B.6.5 Steganography, version 2 (text "hi", password "hunter2")
 
 ```
 Argon2id key (salt a0…af)  7bd2fc99bd75e18d43720133f700685899cc44f9cc85948e7911068ebdaeb403
@@ -263,9 +262,9 @@ packet 50565354 02 0000002e 1f1ee699 <body>
 
 PixelVeil v1.1 extracts "hi" from a 16×16 carrier made from this packet.
 
-## B.7 Other behaviour (not needed for recovery)
+### B.7 Other behaviour (not needed for recovery)
 
-### B.7.1 Recovery: candidate order and Slow variations
+#### B.7.1 Recovery: candidate order and Slow variations
 
 - **Candidates:** the built-in list (112 common passwords), then typed guesses, then the dictionary file. Duplicates are removed, keeping first occurrence, with a cap of 50,000 base passwords.
 - **Slow mode:** all exact passwords are tried first, then the variations of each one, skipping duplicates. For a password `pw`, with `Y` = the current year:
@@ -277,12 +276,12 @@ PixelVeil v1.1 extracts "hi" from a 16×16 carrier made from this packet.
 
   For non-ASCII letters, the browser's and Python's case mapping can differ in rare edge cases.
 
-### B.7.2 Metadata scrubbing and batch ZIP
+#### B.7.2 Metadata scrubbing and batch ZIP
 
 - **Scrubbing:** the image is decoded to pixels and re-encoded, so no container data is copied. EXIF orientation is applied by the decoder and baked into the pixels. The output is re-read with the metadata reader and reported as verified.
 - **Batch output:** one ZIP using the "stored" method (no compression), with the UTF-8 filename flag set. Each entry is named `{name}.clean.{ext}`; name collisions get `-2`, `-3`, and so on.
 
-### B.7.3 Redaction
+#### B.7.3 Redaction
 
 Each box records the effect it was drawn with:
 
@@ -294,7 +293,7 @@ Each box records the effect it was drawn with:
 
 Undo and Clear all re-render from the untouched original.
 
-### B.7.4 Password strength estimate
+#### B.7.4 Password strength estimate
 
 1. **Base estimate:** about `effective length × log2(character pool)`. Repeated characters and runs of consecutive characters count a quarter.
 2. **Penalties:**
@@ -313,11 +312,11 @@ Undo and Clear all re-render from the untouched original.
 | 50–69 | Strong |
 | 70 or more | Very strong |
 
-### B.7.5 Checksum
+#### B.7.5 Checksum
 
 Uses Web Crypto `SHA-1`, `SHA-256` or `SHA-512` over the whole file. A pasted checksum is normalised (case, spaces, colons, an optional `sha256:`-style prefix), and its algorithm is chosen by length: 40, 64 or 128 hex characters.
 
-## B.8 Version history
+### B.8 Version history
 
 | Version | Changes |
 |---|---|
@@ -326,3 +325,4 @@ Uses Web Crypto `SHA-1`, `SHA-256` or `SHA-512` over the whole file. A pasted ch
 | 0.9 | Metadata viewer; Fast/Slow recovery; file preview chip; passwords cleared on tool change. |
 | 1.0 | Responsive option grid with segmented controls; About page; AI credit. |
 | 1.1 | Password-protected steganography (v2 packets); Redact; Bit Viewer; Checksum; password strength meter; batch metadata scrubbing to ZIP; compact Encrypt PNG writer restored. |
+| 1.3 | Added Day / Night mode; Added download button and GitHub link; Simplified JPEG-XL and WEBP exporting |
