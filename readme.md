@@ -6,6 +6,14 @@ _Created for fun with the use of generative AI._
 
 ---
 
+## Disclaimer & Limitation of Liability
+
+_PixelVeil_ is an experimental, non-commercial hobby project developed for educational and recreational purposes. It is provided strictly "as-is" and "as-available", without warranties or guarantees of any kind, whether express or implied. The authors and contributors make no representations regarding its functionality, reliability, accuracy, security, suitability, or fitness for any particular purpose. The software is not intended to be relied upon for critical, commercial, security-sensitive, or professional applications. Use of this project is entirely at your own risk.
+
+To the fullest extent permitted by applicable law, the authors and contributors disclaim liability for any damages, data loss, security incidents, or other consequences arising from the use, misuse, or inability to use this software. Nothing about the project constitutes a promise of functionality, continued maintenance, support, or availability. The maintainers reserve the right to modify, discontinue, archive, or remove the project at any time, without prior notice or obligation.
+
+---
+
 ## License Disclaimer
 
 This repository is dedicated to the public domain under the CC0 1.0 Universal license. However, this license applies only to the original work contained in this repository. Third-party libraries, dependencies, and other incorporated components may be subject to their own licenses and restrictions.
